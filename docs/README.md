@@ -88,7 +88,7 @@ Notes on how the reports relate to the committed code:
   repository models are read with the loaders of `tools/compare_methods.py`, `compare_stew.py`, `compare_sleepedf.py` and
   `compare_seed.py`, and the new settings' Sleep-EDF κ is recomputed on the 20,976 common test epochs. Figures A–C:
   `code/fs_figs.py` (`results/figures/`, the images in the report and deck). The report and deck were generated from the 2026-11-20
-  report and deck as templates.
+  report and deck as templates by `code/report/make_report.py` and `make_deck.py` (`code/reproduce.sh report`).
 - **Subject K-fold, 2026-11-29.** New runs on mcl-server and mcl-server2: every model through each dataset's shared pipeline on
   the pinned subject folds of `tools/folds` (K-fold seeds 0–2, Sleep-EDF-78 seed 0; LOSO seed 0), dDTF-GL and dDTF-GL+ under
   both protocols (CPU), and EEGNet's own paper protocol on BCI-IV-2a. Written while the last runs were going: K-fold lacked

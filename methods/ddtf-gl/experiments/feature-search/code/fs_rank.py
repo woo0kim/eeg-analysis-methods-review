@@ -3,7 +3,9 @@ ranked model on each of the seven feature-search datasets, best first: mean ± S
 repository's models are read with the repository's own loaders (tools/compare_*.py and the pipeline experiments' results.json, the
 same numbers as the 11/20 report's Table 1); the new settings from ../results (report.json, sleepedf_common.json). STEW 3 levels and
 SEED-V, which the feature search did not run, rank the repository's models only.
-  python fs_rank.py     -> ../results/ranking.json, ../results/ranking.txt
+  python fs_rank.py           -> ../results/ranking.json, ../results/ranking.txt
+  python fs_rank.py --perds   the same with the per-dataset search's two settings added (fs_perds.py: pd_feat_<target>, pd_full_<target>)
+                              -> ../results/ranking_perds.json, ../results/ranking_perds.txt
 """
 import contextlib
 import io
@@ -15,7 +17,7 @@ import numpy as np
 from scipy import stats
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(os.path.dirname(HERE), 'results')
+RES = os.environ.get('FS_RESULTS', os.path.join(os.path.dirname(HERE), 'results'))
 REPO = os.path.abspath(os.path.join(HERE, '../../../../..'))
 sys.path.insert(0, os.path.join(REPO, 'tools'))
 import compare_seed, compare_stew, compare_sleepedf  # noqa: E402,E401
@@ -23,6 +25,11 @@ import compare_seed, compare_stew, compare_sleepedf  # noqa: E402,E401
 rep = json.load(open(f'{RES}/report.json'))
 sleep_common = json.load(open(f'{RES}/sleepedf_common.json'))
 NEW = {'Shared set': ('univ_greedy3', 'wav+wava+statt'), 'MI set': (None, 'wava+rtime')}  # Sleep-EDF feats (asym is not defined there)
+PERDS = '--perds' in sys.argv[1:]
+if PERDS:      # label prefix; Sleep-EDF's common-epoch κ is stored under the label (fs_collect.py)
+    NEW.update({'Per-dataset blocks': ('pd_feat', None), 'Per-dataset, tuned chain': ('pd_full', None)})
+OUTNAME = 'ranking_perds' if PERDS else 'ranking'
+WID = 24 if PERDS else 18
 
 # ---- repository models (same selection as compare_methods.py's last table and SUMMARY.md's rank grid)
 RANKED = ['EEGNet', 'EEG Conformer', 'ATCNet (bd)', 'DeepSleepNet (bd)', 'DGCNN', 'dDTF-GL', 'dDTF-GL+', 'LaBraM-Base', 'CBraMod']
@@ -66,6 +73,11 @@ EXTRA = {'SleepEDF': ['L-SeqSleepNet']}   # the rank grid's tenth Sleep-EDF mode
 
 
 def new_vals(name, t):
+    if NEW[name][0] in ('pd_feat', 'pd_full'):
+        label = f'{NEW[name][0]}_{t}'
+        if t == 'SleepEDF':
+            return [sleep_common[label][str(s)]['common'] for s in range(5)]
+        return rep[label]['targets'][t]['per_seed']
     if t == 'SleepEDF':
         return [sleep_common[NEW[name][1]][str(s)]['common'] for s in range(5)]
     label = NEW[name][0] or ('mi_greedy' if t in ('BCIC-IV-2a', 'PhysioNet-MI') else 'mi_greedy_rest')
@@ -92,7 +104,7 @@ for t, name, metric, get in TARGETS + OLD_ONLY:
     print(f'### {name} ({metric}, n = {len(order)})')
     for i, r in enumerate(rows, 1):
         ps = '' if r['p'] is None else (' (p < 0.001)' if r['p'] < 0.001 else f" (p = {r['p']:.3f})")
-        print(f"{i:2d}. {r['model']:18s} {r['mean']:.4f} ± {r['sd']:.4f}{ps}{'' if r['n'] == 5 else '  [' + str(r['n']) + ' runs]'}")
+        print(f"{i:2d}. {r['model']:{WID}s} {r['mean']:.4f} ± {r['sd']:.4f}{ps}{'' if r['n'] == 5 else '  [' + str(r['n']) + ' runs]'}")
     print()
 
 # ---- mean rank over the seven datasets (models ranked on all seven; L-SeqSleepNet runs only on Sleep-EDF)
@@ -102,8 +114,8 @@ for t, d in out.items():
     for i, r in enumerate(d['rows'], 1): ranks.setdefault(r['model'], []).append(i)
 mean_rank = sorted(((float(np.mean(v)), m, v) for m, v in ranks.items() if len(v) == len(TARGETS)))
 print('mean rank over the 7 datasets every row has (STEW 3 levels and SEED-V: the repository models only):')
-for mr, m, v in mean_rank: print(f'  {m:18s} {mr:.2f}  {v}')
+for mr, m, v in mean_rank: print(f'  {m:{WID}s} {mr:.2f}  {v}')
 _ctx.__exit__(None, None, None)
-json.dump(dict(datasets=out, mean_rank=[dict(model=m, mean_rank=mr, ranks=v) for mr, m, v in mean_rank]), open(f'{RES}/ranking.json', 'w'), indent=1)
-open(f'{RES}/ranking.txt', 'w').write(_txt.getvalue())
+json.dump(dict(datasets=out, mean_rank=[dict(model=m, mean_rank=mr, ranks=v) for mr, m, v in mean_rank]), open(f'{RES}/{OUTNAME}.json', 'w'), indent=1)
+open(f'{RES}/{OUTNAME}.txt', 'w').write(_txt.getvalue())
 print(_txt.getvalue(), end='')

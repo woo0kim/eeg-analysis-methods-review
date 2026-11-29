@@ -102,6 +102,28 @@ def val_score(target, feat, chain, norm):
     return float(np.mean(vals))
 
 
+def val_logloss(target, feat, chain, norm):
+    """Log loss of the validation probabilities, pooled over folds, mean over the search seeds: the tie-breaker of the per-dataset
+    search, for candidates the checkpoint metric cannot tell apart (Mumtaz2016's validation AUROC is 1.000 for many)."""
+    from sklearn.metrics import log_loss
+    t = TARGETS[target]
+    vals = []
+    for s in t['seeds']:
+        ys, pr = [], []
+        for f in t['folds']:
+            z = np.load(os.path.join(run_dir(target, feat, chain, norm, f, s), 'test_preds.npz'))
+            ys.append(z['y_val'].astype(int)), pr.append(z['proba_val'].astype(float))
+        y, q = np.concatenate(ys), np.clip(np.concatenate(pr), 1e-7, 1)
+        vals.append(log_loss(y, q / q.sum(1, keepdims=True), labels=list(range(q.shape[1]))))
+    return float(np.mean(vals))
+
+
+def chain_str(c):
+    """A chain dict (dft, axb, proj, depth, trees, lr) as fs_run.py's --chain string; the default gives CHAIN0 exactly."""
+    return (f"dft={c['dft']:g};axb={int(c['axb'])};proj={'+'.join(c['proj'])};depth={c['depth']};trees={c['trees']};"
+            f"lr={c['lr']:g}")
+
+
 def test_scores(target, feat, chain, norm, metric):
     """Per-seed test values of the final runs (the metric pooled over folds for STEW)."""
     from sklearn.metrics import accuracy_score, balanced_accuracy_score

@@ -4,6 +4,9 @@
   fig_test_{slide,doc}.png    Figure B: test scores, dDTF-GL -> dDTF-GL+ -> shared set / MI set, best other model (report.json,
                               baselines.json; best other model from ranking.json)
   fig_ranks_{slide,doc}.png   Figure C: the rank grid with the two new settings (ranking.json, fs_rank.py)
+and, once the per-dataset search (fs_perds.py) has its final runs, the figures of the report that follows it:
+  fig_perds_{slide,doc}.png        test scores: dDTF-GL+, shared set, per-dataset blocks, per-dataset blocks + tuned chain
+  fig_ranks_perds_{slide,doc}.png  the rank grid with the per-dataset settings added (ranking_perds.json, fs_rank.py --perds)
 """
 import json
 import os
@@ -15,7 +18,7 @@ import numpy as np  # noqa: E402
 from matplotlib.colors import to_hex, to_rgb  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-D = os.path.join(os.path.dirname(HERE), 'results')
+D = os.environ.get('FS_RESULTS', os.path.join(os.path.dirname(HERE), 'results'))
 OUT = os.path.join(D, 'figures')
 os.makedirs(OUT, exist_ok=True)
 BG, INK, INK2, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e5e5e1'
@@ -140,16 +143,18 @@ def ramp(f):
     return a * (1 - t) + b * t
 
 
-def rank_of(col, model):
-    rows = RANK[col]['rows']
+def rank_of(col, model, rank=None):
+    rows = (rank or RANK)[col]['rows']
     for i, r in enumerate(rows, 1):
         if r['model'] == model: return i, len(rows)
     return None, len(rows)
 
 
-def fig_ranks(path, scale=1.0):
+def fig_ranks(path, scale=1.0, groups=None, rank=None, new=NEW, label_color=None):
+    GROUPS_ = groups or GROUPS
+    LABEL_COLOR_ = label_color or LABEL_COLOR
     cw, ch, gap = 0.86, 0.56, 0.06
-    nrow = sum(len(g[1]) for g in GROUPS)
+    nrow = sum(len(g[1]) for g in GROUPS_)
     x0 = 3.75
     W = x0 + len(COLS) * cw + 0.05
     H = 1.05 + nrow * ch + 0.95
@@ -162,18 +167,18 @@ def fig_ranks(path, scale=1.0):
         xa, xb = x0 + a * cw + 0.06, x0 + (b + 1) * cw - 0.06
         ax.text((xa + xb) / 2, 0.86, lab, ha='center', va='bottom', fontsize=fs - 3, color=INK, linespacing=1.0)
         ax.plot([xa, xb], [0.92, 0.92], color=SEP, lw=1.6)
-    for gi, (glab, rows) in enumerate(GROUPS):
+    for gi, (glab, rows) in enumerate(GROUPS_):
         if gi: ax.plot([0.1, W - 0.02], [y - gap / 2 + 0.0, y - gap / 2], color=SEP, lw=1.2)
         gy = y + len(rows) * ch / 2
         ax.text(0.12, gy, glab, ha='left', va='center', fontsize=fs - 2, color=INK2C, fontweight='bold', linespacing=1.0)
         for key, lab in rows:
-            ax.text(x0 - 0.1, y + ch / 2, lab, ha='right', va='center', fontsize=fs, color=LABEL_COLOR.get(key, INK),
-                    fontweight='bold' if key in LABEL_COLOR else 'normal')
+            ax.text(x0 - 0.1, y + ch / 2, lab, ha='right', va='center', fontsize=fs, color=LABEL_COLOR_.get(key, INK),
+                    fontweight='bold' if key in LABEL_COLOR_ else 'normal')
             for j, (col, _) in enumerate(COLS):
                 cx = x0 + j * cw
-                r, n = rank_of(col, key)
+                r, n = rank_of(col, key, rank)
                 if r is None:
-                    txt = 'n.r.' if key in NEW else 'n.a.'
+                    txt = 'n.r.' if key in new else 'n.a.'
                     fill, ink, bold = NA_FILL, NA_INK, False
                 else:
                     f = (r - 1) / (n - 1)
@@ -198,4 +203,57 @@ fig_test(8.6, 4.6, 13, f'{OUT}/fig_test_slide.png')
 fig_test(8.0, 4.8, 13, f'{OUT}/fig_test_doc.png')
 fig_ranks(f'{OUT}/fig_ranks_doc.png')
 fig_ranks(f'{OUT}/fig_ranks_slide.png')
+
+# ---------- the per-dataset search (fs_perds.py) ----------
+PURPLE, PLUM = '#8a63c4', '#4b2a7b'
+if os.path.exists(f'{D}/ranking_perds.json'):
+    RANK_PD = json.load(open(f'{D}/ranking_perds.json'))['datasets']
+    NEW_PD = NEW + ('Per-dataset blocks', 'Per-dataset, tuned chain')
+    GROUPS_PD = GROUPS[:-1] + [('Tuned\nhere', GROUPS[-1][1] + [('Per-dataset blocks', 'dDTF-GL, per-dataset blocks'),
+                                                              ('Per-dataset, tuned chain', '+ tuned chain')])]
+    COLOR_PD = dict(LABEL_COLOR, **{'Per-dataset blocks': PURPLE, 'Per-dataset, tuned chain': PLUM})
+
+    def pd(kind, t):
+        return rep[f'{kind}_{t}']['targets'][t]['mean']
+
+    def fig_perds(w, h, fs, path):
+        fig, ax = plt.subplots(figsize=(w, h), dpi=200)
+        ys = np.arange(len(TARGETS))[::-1]
+        for y, t in zip(ys, TARGETS):
+            glp, sh = base[t]['ddtf-gl-plus']['mean'], rep['univ_greedy3']['targets'][t]['mean']
+            pf, pc = pd('pd_feat', t), pd('pd_full', t)
+            lo, hi = min(glp, sh, pf, pc), max(glp, sh, pf, pc)
+            ax.plot([lo, hi], [y, y], color=GREY, lw=2.2, zorder=1, solid_capstyle='round')
+            ax.scatter([glp], [y], s=70, color=GREEN, zorder=2)
+            ax.scatter([sh], [y], s=80, color=BLUE, zorder=3)
+            ax.scatter([pf], [y], s=75, facecolor=BG, edgecolor=PURPLE, lw=2.0, zorder=4)
+            ax.scatter([pc], [y], s=90, color=PLUM, zorder=5)
+            bn, bv = BEST[t]
+            ax.plot([bv, bv], [y - 0.22, y + 0.22], color=INK, lw=2.6, zorder=6)
+            xr = max(hi, bv) + 0.022
+            ax.text(xr, y, f'{glp:.3f} → {pc:.3f}   best other: {bn} {bv:.3f}', va='center', fontsize=fs - 2, color=INK2)
+        ax.set_yticks(ys, [NAME[t] for t in TARGETS], fontsize=fs)
+        ax.set_xlim(0.2, 1.31)
+        ax.set_xticks([0.2, 0.4, 0.6, 0.8, 1.0]); ax.tick_params(axis='x', labelsize=fs - 1)
+        ax.tick_params(axis='y', length=0)
+        ax.grid(axis='x', color=GRID); ax.set_axisbelow(True)
+        for s_ in ('top', 'right', 'left'): ax.spines[s_].set_visible(False)
+        ax.spines['bottom'].set_color(GRID)
+        ax.set_xlabel('balanced accuracy · accuracy (STEW) · κ (Sleep-EDF); subject-independent test sets, mean of seeds 0–4', fontsize=fs - 2,
+                      loc='left')
+        from matplotlib.lines import Line2D
+        hs = [Line2D([], [], marker='o', ls='', color=GREEN, ms=7, label='dDTF-GL+ (preset blocks, tuned chain)'),
+              Line2D([], [], marker='o', ls='', color=BLUE, ms=7, label='shared set (one set, fixed chain)'),
+              Line2D([], [], marker='o', ls='', mfc=BG, mec=PURPLE, mew=2.0, ms=7, label='per-dataset blocks, fixed chain'),
+              Line2D([], [], marker='o', ls='', color=PLUM, ms=8, label='per-dataset blocks + tuned chain'),
+              Line2D([], [], marker='|', ls='', color=INK, ms=10, mew=2.6, label='best other model')]
+        ax.legend(handles=hs, loc='lower left', bbox_to_anchor=(0.0, 1.0), ncol=3, frameon=False, fontsize=fs - 2, handletextpad=0.3,
+                  columnspacing=1.2)
+        fig.tight_layout()
+        fig.savefig(path, facecolor=BG, bbox_inches='tight', pad_inches=0.12); plt.close(fig)
+
+    fig_perds(8.6, 4.6, 13, f'{OUT}/fig_perds_slide.png')
+    fig_perds(8.0, 4.8, 13, f'{OUT}/fig_perds_doc.png')
+    for v in ('doc', 'slide'):
+        fig_ranks(f'{OUT}/fig_ranks_perds_{v}.png', groups=GROUPS_PD, rank=RANK_PD, new=NEW_PD, label_color=COLOR_PD)
 print(sorted(os.listdir(OUT)))

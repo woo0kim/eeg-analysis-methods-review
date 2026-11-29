@@ -1,14 +1,17 @@
 """Every number of the feature search recomputed from the committed runs (../logs) and the committed dDTF-GL / dDTF-GL+ runs of the
 pipeline experiments; numpy, scipy and scikit-learn only, no EEG data.
 
-  python fs_collect.py <out dir>     -> <out>/{screen,greedy_mi,greedy_all,val_extra,baselines,report,sleepedf_common}.json, results.txt
+  python fs_collect.py <out dir>     -> <out>/{screen,greedy_mi,greedy_all,val_extra,baselines,report,sleepedf_common}.json,
+                                        perds_<target>.json (the per-dataset search, fs_perds.py), results.txt
 
 The validation scores (screen, both greedy searches, val_extra) come from each run's validation predictions; the greedy searches are
-replayed step by step with fs_search.py's rule (pools and minimum gains as in reproduce.sh train). The test scores (report) come from
+replayed step by step with fs_search.py's rule (pools and minimum gains as in reproduce.sh train), the per-dataset searches with
+fs_perds.py's own code (every run exists, so nothing runs). The test scores (report) come from
 the final runs, the dDTF-GL / dDTF-GL+ rows (baselines) from ../../<pipeline experiment>/logs/runs as fs_baselines.py scores them, and
 Sleep-EDF-78's κ on the common test set (20,976 epochs, as SUMMARY.md) from ../../../../cbramod/experiments/finetune-sleepedf/results/
 test_epochs.json. Each recomputed file is compared with ../results (largest absolute difference printed).
 """
+import argparse
 import glob
 import json
 import os
@@ -45,6 +48,7 @@ MI = [t for t in TARGETS if TARGETS[t].get('mi')]
 GREEDY = {'mi': dict(pool=None, min_gain=0.005),     # reproduce.sh train, stage 2
           'all': dict(pool='wav,wava,wavt,spec,spect,stat,statt,coh,graph,asym,rtime'.split(','), min_gain=0.01)}
 MAX_STEPS = 4
+PERDS_MAX_STEPS = 6                                 # fs_perds.py's --max-steps in reproduce.sh train
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -158,10 +162,21 @@ for lab, f in finals.items():
         if t == 'SleepEDF':
             d0 = run_dir(t, f['feat'], f['chain'], f['norm'], None, 0, final=True)
             used = json.load(open(os.path.join(d0, 'metrics.json')))['feat']        # the blocks Sleep-EDF has (no asym)
-            common[used] = {str(s): dict(zip(('full', 'common'), sleep_kappa(
+            common[lab if lab.startswith('pd_') else used] = {str(s): dict(zip(('full', 'common'), sleep_kappa(
                 os.path.join(run_dir(t, f['feat'], f['chain'], f['norm'], None, s, final=True), 'test_preds.npz')))) for s in range(5)}
 save('report.json', rep)
 save('sleepedf_common.json', common)
+
+# ---- the per-dataset searches, replayed (fs_perds.py; writes <out>/perds_<target>.json)
+import fs_perds  # noqa: E402
+
+fs_perds.QUIET = True
+perds = []
+for f in sorted(glob.glob(os.path.join(COMMITTED, 'perds_*.json'))):
+    c = json.load(open(f))
+    fs_perds.pipeline(c['target'], lambda jobs: None, argparse.Namespace(min_gain=c['min_gain'], max_steps=PERDS_MAX_STEPS))
+    perds.append(c['target'])
+finals = json.load(open(os.path.join(OUT, 'finals.json')))      # unchanged by the replays (the same registrations)
 
 # ---- every run directory accounted for
 runs = {os.path.dirname(os.path.abspath(f)) for f in glob.glob(os.path.join(EXP, 'logs/*/*/*/metrics.json'))}
@@ -182,7 +197,7 @@ def leaves(o, path=''):
 
 
 ok = True
-for name in ('screen', 'greedy_mi', 'greedy_all', 'val_extra', 'baselines', 'finals', 'report', 'sleepedf_common'):
+for name in ['screen', 'greedy_mi', 'greedy_all', 'val_extra', 'baselines', 'finals', 'report', 'sleepedf_common'] + [f'perds_{t}' for t in perds]:
     a = dict(leaves(json.load(open(os.path.join(OUT, f'{name}.json')))))
     b = dict(leaves(json.load(open(os.path.join(COMMITTED, f'{name}.json')))))
     num = [abs(a[k] - b[k]) for k in a.keys() & b.keys() if isinstance(a[k], float) and isinstance(b[k], (int, float))]
@@ -196,7 +211,8 @@ print('every result reproduced' if ok else 'DIFFERENCES to results/')
 # ---- results.txt
 NAME = {'BCIC-IV-2a': 'BCI-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016': 'Mumtaz2016', 'MentalArithmetic': 'MentalArithmetic',
         'STEW-rest': 'STEW rest vs. task', 'SleepEDF': 'Sleep-EDF-78', 'SEED': 'SEED, subject split'}
-LABEL = {'mi_wava': 'wava alone', 'mi_greedy': 'MI set', 'mi_greedy_rest': 'MI set', 'univ_wav_wava': 'shared, 2 blocks',
+LABEL = {**{f'pd_feat_{t}': 'per-dataset blocks' for t in TARGETS}, **{f'pd_full_{t}': 'per-dataset + chain' for t in TARGETS},
+         'mi_wava': 'wava alone', 'mi_greedy': 'MI set', 'mi_greedy_rest': 'MI set', 'univ_wav_wava': 'shared, 2 blocks',
          'univ_greedy2': 'shared, 3 blocks', 'univ_greedy3': 'shared set'}
 L = []
 w = L.append
@@ -242,4 +258,22 @@ for v, vals in base_common.items():
 for k, per in common.items():
     vals = [per[str(s)]['common'] for s in range(5)]
     w(f'   {k:24s} {np.mean(vals):.4f} +- {np.std(vals, ddof=1):.4f}')
+if perds:
+    w('')
+    w('6. Per-dataset search (fs_perds.py): each target\'s own greedy forward selection over its blocks with the chain above (minimum')
+    w('   gain 0.005 on the checkpoint metric; candidates within 0.001 tied, lowest validation log loss wins), then dDTF-GL+\'s chain')
+    w('   stages on the selected blocks (tune.py: projections, counts, classifier; strictly higher validation score replaces).')
+    for t in perds:
+        c = json.load(open(os.path.join(OUT, f'perds_{t}.json')))
+        w('')
+        w(f'   {NAME[t]} ({c["metric"]}; blocks: {", ".join(c["blocks"])})')
+        for s_ in c['trace']:
+            if s_['rep'] is None:
+                done = {r: v for r, v in s_['candidates'].items() if v is not None}
+                top = max(done, key=done.get)
+                w(f'     step {s_["step"]}: best {top} {done[top]:.4f}   (below the minimum gain: stop)')
+            else:
+                w(f'     step {s_["step"]}: {s_["rep"]} {s_["score"]:.4f}')
+        for st in c.get('chain_stages', []):
+            w(f'     chain, {st["stage"]:11s}: {st["selected"]}  {st["score"]:.4f}')
 open(os.path.join(OUT, 'results.txt'), 'w').write('\n'.join(L) + '\n')

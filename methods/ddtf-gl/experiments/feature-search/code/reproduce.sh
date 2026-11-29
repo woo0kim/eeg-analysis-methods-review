@@ -6,6 +6,8 @@
 #                               dDTF-GL+ runs (numpy, scipy, scikit-learn; no data): results_rerun/, compared with results/; then the
 #                               rank grid (results/ranking.*, from tools/compare_*.py) and Figures A-C of the 2026-11-29 report
 #                               (results/figures/, matplotlib)
+#   code/reproduce.sh report    the 2026-11-29 report and deck from results/ (python-docx, python-pptx), built on the 2026-11-20
+#                               review-paper report and deck; written to results_rerun/ to compare with docs/reports/ddtf-gl
 #   code/reproduce.sh train     the new feature blocks, the screen, both greedy searches and the final runs (CPU; needs the dDTF /
 #                               spec / spect caches of the feature-tuning experiment in $GL_WORK, the datasets and the ddtf-gl
 #                               environment); writes $FS_WORK (features 15 GB, runs, results), then copy $FS_WORK/runs/* into logs/
@@ -19,6 +21,10 @@ case "$1" in
     diff "$EXP/results_rerun/results.txt" "$EXP/results/results.txt" && echo "results.txt reproduced"
     "$PY" "$C/fs_rank.py" > /dev/null && echo "results/ranking.json, ranking.txt written"
     "$PY" "$C/fs_figs.py" ;;
+  report)
+    T=$EXP/../../../../docs/reports/review-paper/2026-11-20_review-paper_weekly; mkdir -p "$EXP/results_rerun"
+    "$PY" "$C/report/make_report.py" "$T-report.docx" "$EXP/results_rerun/2026-11-29_ddtf-gl_weekly-report.docx"
+    "$PY" "$C/report/make_deck.py" "$T-slides.pptx" "$EXP/results_rerun/2026-11-29_ddtf-gl_weekly-slides.pptx" ;;
   train)
     export FS_WORK=${FS_WORK:-~/gl-feature-search} GL_WORK=${GL_WORK:-~/repro-gl} PYTHONDONTWRITEBYTECODE=1
     W="--workers 3 --threads 3"
@@ -43,5 +49,5 @@ case "$1" in
     "$PY" "$C/fs_report.py"
     echo "copy $FS_WORK/runs/* into $EXP/logs/ (without stdout.txt, a copy of log.txt) and $FS_WORK/results/*.json into $EXP/results/;"
     echo "then code/reproduce.sh collect (it also writes sleepedf_common.json)" ;;
-  *) echo "usage: $0 collect|train"; exit 1 ;;
+  *) echo "usage: $0 collect|report|train"; exit 1 ;;
 esac

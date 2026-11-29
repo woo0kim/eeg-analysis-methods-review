@@ -10,7 +10,8 @@ deck: [docs/reports/ddtf-gl/2026-11-29](../../../../docs/reports/ddtf-gl/2026-11
 Code: [code/fs_features.py](code/fs_features.py) (the new blocks), [fs_run.py](code/fs_run.py) (one run: the repository's
 `gl_plus.fit_predict` on a mix of blocks, unchanged), [fs_search.py](code/fs_search.py) (screen, greedy searches, final runs),
 [fs_common.py](code/fs_common.py) (targets, paths, scores), [fs_collect.py](code/fs_collect.py) (every result recomputed from
-`logs/`), [fs_rank.py](code/fs_rank.py) (the rank grid), [fs_figs.py](code/fs_figs.py) (the report's Figures A–C).
+`logs/`), [fs_rank.py](code/fs_rank.py) (the rank grid), [fs_figs.py](code/fs_figs.py) (the report's Figures A–C),
+[report/make_report.py](code/report/make_report.py) and [make_deck.py](code/report/make_deck.py) (the report and deck).
 
 **Protocol.** The fixed subject-independent splits of SUMMARY.md's 11/20 rank grid (CBraMod's splits, STEW's shared 7 folds,
 Sleep-EDF-78's 62 / 8 / 8 subjects, SEED's subject split). Since 2026-11-29 the repository's protocol is subject K-fold
@@ -130,11 +131,13 @@ grid); they rank the repository's nine models only.
 
 ```bash
 code/reproduce.sh collect    # results/ recomputed from logs/ (compared with results/), the rank grid and Figures A-C; no data
+code/reproduce.sh report     # the 2026-11-29 report and deck from results/, into results_rerun/
 code/reproduce.sh train      # the new features, the screen, both searches and the final runs (CPU; see the script)
 ```
 
 `collect` needs numpy, scipy and scikit-learn (matplotlib for the figures); every committed value is reproduced (largest difference
-3e-16) and every run directory in `logs/` is read.
+3e-16) and every run directory in `logs/` is read. `report` rebuilds the report and deck identical, part for part, to the files in
+`docs/reports/ddtf-gl`.
 
 ## Layout
 
