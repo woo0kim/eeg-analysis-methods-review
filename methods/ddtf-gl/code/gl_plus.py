@@ -92,11 +92,11 @@ def subjects(dataset, meta):
     """Subject of every sample (for the out-of-fold projections)."""
     if 'subject' in meta:
         return np.asarray(meta['subject']).astype(str)
-    keys = [str(k) for k in meta['keys']]
-    rule = {'BCIC-IV-2a': lambda k: k[:3], 'PhysioNet-MI': lambda k: k.split('R')[0], 'MentalArithmetic': lambda k: k.split('_')[0],
-            'Mumtaz2016': lambda k: k.split('_')[1].rsplit(' ', 1)[0], 'SEED': lambda k: k.split('_')[0],
-            'SEED-V': lambda k: k.split('_')[0]}[dataset]
-    return np.array([rule(k) for k in keys])
+    # tools/folds/subjects.py. Until 2026-11-24 the Mumtaz2016 rule here was k.split('_')[1].rsplit(' ', 1)[0], which gives the
+    # sample number ('0', '1', ...) for every key without a numeric file prefix ('H S29 EC_0'), so the stacked projections' 5-fold
+    # GroupKFold mixed subjects on Mumtaz2016 during its search (feature-tuning/README.md)
+    import protocols
+    return np.array([protocols.subject_of(dataset, str(k)) for k in meta['keys']])
 
 
 def _estimator(kind, n, F, var, seed):

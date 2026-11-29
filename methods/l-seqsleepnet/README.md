@@ -32,10 +32,13 @@ accuracy 86.3 ± 0.2%, κ 0.813 ± 0.003, MF1 79.3 ± 0.4; per-stage F1 W 91.6, 
 
 ## Experiments
 
+**Protocol (since 2026-11-29): subject K-fold cross-validation**, with leave one subject out alongside: every model on the same pinned subject folds ([tools/folds](../../tools/folds)); results in [subject-cv](experiments/subject-cv) and [SUMMARY.md](../../SUMMARY.md) Section 2. The fixed-split experiments below remain for comparison.
+
 **Scope (since 2026-11-19): subject-independent protocols only.** The subject-dependent experiments below are kept, but their numbers are no longer reported in SUMMARY.md, RESULTS.md or the reports: [seed-offlabel](experiments/seed-offlabel) (its trial split is subject-dependent and its subject split is not valid).
 
 | Experiment | Dataset | Question | Finding |
 |---|---|---|---|
+| [subject-cv](experiments/subject-cv) | all 8 datasets | Every model on the same pinned subject folds of all 8 datasets: subject K-fold (the protocol since 2026-11-29) and leave one subject out | Its Sleep-EDF-78 10-fold runs (two folds per GPU, about a day per pair) are queued behind ATCNet on mcl-server. Off-label on STEW (30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 levels, against 0.767 and 0.541 under its 7 folds. |
 | [sleepedf20-loso](experiments/sleepedf20-loso) | Sleep-EDF-20 | Do the released code and data reproduce 86.3% / κ 0.813 / MF1 79.3 (random initialisation)? | Yes, in one of the 5 repetitions: 86.1% / 0.811 / 79.4, with per-stage F1 within 0.6 points. The released scripts test every fold on subject 0's list (fixed here); they fold the sequence 20 × 10 and train a fixed 11,000 steps, where the paper describes 10 × 20 with early stopping. The released evaluation batch needs more than 12 GB, so it was reduced (prediction-neutral). |
 | [sleepedf78-cbramod-split](experiments/sleepedf78-cbramod-split) | Sleep-EDF-78 | How does the released L-SeqSleepNet compare with the other models on the same 62 / 8 / 8 subject split and test epochs? | κ 0.773 ± 0.004 over 3 runs on the common test set ties it with LaBraM-Base and CBraMod (p ≥ 0.40). It is 0.070 above the released DeepSleepNet (p = 0.003) and has the best REM F1 of all models (0.834). |
 | [seed-offlabel](experiments/seed-offlabel) | SEED, SEED-V | The released code on emotion data (30-s windows, 3 channels) | Trial split: SEED clip vote 0.51, near the small supervised models. Subject split not valid: its sequences can read the fixed clip order |

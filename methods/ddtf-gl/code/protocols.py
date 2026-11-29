@@ -16,14 +16,22 @@ theirs; dDTF-GL has no epochs to select, so the validation part is only scored, 
   CBraMod's four datasets    cbramod-split: the LMDB's own train / val / test keys
   SEED, SEED-V   trial555 / subject: the keys of the respective LMDB, in its order (test order = every other model's)
   SleepEDF  split    split.json's 62 / 8 / 8 subjects, in the pipeline's order (subjects as listed, nights and sequence files sorted)
+  every dataset above (STEW: the 4-s windows, either task)
+            loso / kfold   the pinned subject folds of tools/folds/<dataset>.json (leave one subject out; subject K-fold), the same
+                     train / validation / test subjects every network is run on; validation is scored only
 """
 import json
 import os
+import sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDS = os.path.normpath(os.path.join(HERE, '../../cbramod/experiments/finetune-stew/results/folds.json'))
+PINNED = os.path.normpath(os.path.join(HERE, '../../../tools/folds'))      # LOSO / K-fold subject folds (tools/folds/make_folds.py)
+sys.path.insert(0, PINNED)
+from subjects import subject_of  # noqa: E402
+sys.path.remove(PINNED)
 
 
 def level(v):
@@ -34,6 +42,8 @@ def splits(dataset, meta, protocol, task=None, fold=None, seed=0):
     """-> dict(train=idx, val=idx or empty, test=idx, y=labels over the cache order, n_classes)."""
     y = meta['y'].astype(np.int64)
     empty = np.array([], dtype=np.int64)
+    if protocol in ('loso', 'kfold'):
+        return pinned(dataset, meta, protocol, task, fold)
     if dataset in ('STEW', 'STEW-raw') and protocol == 'si':      # the bundle's setting: test fold k, training the other six, no validation
         folds = json.load(open(FOLDS))['rest-task']['test_subjects']
         subj = meta['subject']
@@ -85,6 +95,31 @@ def splits(dataset, meta, protocol, task=None, fold=None, seed=0):
         part = lambda ss: np.concatenate([np.where(subj == s)[0] for s in ss])
         return dict(train=part(split['train']), val=part(split['val']), test=part(split['test']), y=y)
     raise ValueError((dataset, protocol))
+
+
+def sample_subjects(dataset, meta):
+    """Subject of every sample in the cache order, as a string."""
+    if 'subject' in meta:
+        return np.asarray(meta['subject']).astype(str)
+    return np.array([subject_of(dataset, str(k)) for k in meta['keys']])
+
+
+def pinned(dataset, meta, protocol, task, fold):
+    """Fold `fold` of tools/folds/<dataset>.json under `protocol` (loso | kfold); STEW needs the task (rest-task | rating3)."""
+    folds = json.load(open(os.path.join(PINNED, f'{dataset}.json')))[protocol]
+    y = meta['y'].astype(np.int64)
+    keep = np.ones(len(y), bool)
+    if dataset == 'STEW':
+        folds = folds[task]
+        if task == 'rating3':
+            keep = meta['rating'] > 0
+            y = np.array([level(v) if v else -1 for v in meta['rating']], dtype=np.int64)
+    f = folds[fold]
+    subj = sample_subjects(dataset, meta)
+    out = {p: np.where(keep & np.isin(subj, [str(s) for s in f[p]]))[0] for p in ('train', 'val', 'test')}
+    assert len(out['test']) and len(out['train']), (dataset, protocol, task, fold)
+    assert sorted(set(subj[out['test']])) == sorted(map(str, f['test'])), (dataset, protocol, fold, 'test subjects missing')
+    return dict(**out, y=y)
 
 
 def order_pool(dataset, meta):

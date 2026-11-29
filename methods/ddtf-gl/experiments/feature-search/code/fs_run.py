@@ -1,0 +1,113 @@
+"""One run of the feature search: the repository's gl_plus.fit_predict (unchanged) on a mix of feature blocks.
+
+  python fs_run.py --target BCIC-IV-2a --feat spec+wava --chain 'dft=1;axb=0;proj=lnt' --norm none --seed 0 [--fold k] --out DIR
+
+Blocks ddtf, graph, spec, spect are read from the existing caches ($GL_WORK, read only); the new kinds (fs_features.py) from
+$FS_WORK. A kind a dataset does not have (fs_features.py skips it, e.g. asym without left / right pairs) is left out of that
+dataset's run and recorded. --norm subject z-scores every feature within each subject over all of that subject's windows before the
+chain: it uses the unlabelled windows of the validation and test subjects (transductive), so it is reported separately.
+Writes DIR/metrics.json and DIR/test_preds.npz in run_gl_plus.py's schema.
+"""
+import argparse
+import json
+import os
+import socket
+import sys
+import time
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from fs_common import BASE, FS_WORK, GL_WORK, TARGETS, available  # noqa: E402
+
+sys.path.insert(0, BASE)
+import gl_plus  # noqa: E402
+import protocols  # noqa: E402
+from run_gl import scores  # noqa: E402
+
+OLD = ('ddtf', 'graph', 'spec', 'spect')
+
+
+def load_blocks(ds, feat):
+    blocks, ranges, n0 = [], {}, 0
+    for k in feat:
+        if k in OLD:
+            X, _ = gl_plus.load(GL_WORK, ds, (k,))
+        else:
+            X = np.asarray(np.load(os.path.join(FS_WORK, 'features', ds, k, 'X.npy'), mmap_mode='r'), np.float32)
+        blocks.append(X)
+        ranges[k] = (n0, n0 + X.shape[1])
+        n0 += X.shape[1]
+    return (blocks[0] if len(blocks) == 1 else np.concatenate(blocks, 1)), ranges
+
+
+def per_subject(X, groups):
+    X = np.array(X, np.float32, copy=True)
+    for g in np.unique(groups):
+        m = groups == g
+        mu, sd = X[m].mean(0), X[m].std(0)
+        X[m] = (X[m] - mu) / (sd + 1e-6)
+    return X
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--target', required=True, choices=list(TARGETS))
+    ap.add_argument('--feat', required=True)
+    ap.add_argument('--chain', default='')
+    ap.add_argument('--norm', default='none', choices=['none', 'subject'])
+    ap.add_argument('--fold', type=int, default=None)
+    ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--train-sub', type=int, default=1)
+    ap.add_argument('--threads', type=int, default=int(os.environ.get('GL_THREADS', 3)))
+    ap.add_argument('--out', required=True)
+    a = ap.parse_args()
+    t = TARGETS[a.target]
+    ds = t['dataset']
+    want = [k for k in a.feat.split('+') if k]
+    feat = [k for k in want if available(ds, k)]
+    assert feat, (ds, want, 'no available block')
+    c = gl_plus.parse(a.chain)
+    c['feat'] = tuple(feat)
+    os.makedirs(a.out, exist_ok=True)
+    logf = open(os.path.join(a.out, 'log.txt'), 'w')
+
+    def log(msg):
+        print(msg, flush=True)
+        logf.write(msg + '\n')
+        logf.flush()
+
+    t0 = time.time()
+    fdir = os.path.join(GL_WORK, 'features', ds, 'ddtf')
+    meta = dict(np.load(os.path.join(fdir, 'meta.npz')))
+    if os.path.exists(os.path.join(fdir, 'split_keys.json')):
+        meta['_split_keys'] = json.load(open(os.path.join(fdir, 'split_keys.json')))
+    X, ranges = load_blocks(ds, feat)
+    sp = protocols.splits(ds, meta, t['protocol'], t.get('task'), a.fold, a.seed)
+    if a.train_sub > 1:
+        sp['train'] = sp['train'][::a.train_sub]
+    y = sp['y']
+    groups = gl_plus.subjects(ds, meta)
+    if a.norm == 'subject':
+        X = per_subject(X, groups)
+    log(f'{a.target} fold={a.fold} seed={a.seed} feat={"+".join(feat)} (asked {"+".join(want)}) chain={gl_plus.name(c)} '
+        f'norm={a.norm}; X {X.shape}; train {len(sp["train"])}, val {len(sp["val"])}, test {len(sp["test"])}')
+    cache = None if c['dft'] >= 1 else os.path.join(FS_WORK, 'cache', ds, '+'.join(feat) + ('__subj' if a.norm == 'subject' else ''))
+    (pv, pt), rec = gl_plus.fit_predict(X, y, sp['train'], [sp['val'], sp['test']], a.seed, c, groups, threads=a.threads,
+                                        cache=cache, log=log)
+    res = dict(target=a.target, dataset=ds, fold=a.fold, seed=a.seed, feat='+'.join(feat), feat_asked='+'.join(want), norm=a.norm,
+               chain=a.chain, host=socket.gethostname(), threads=a.threads, train_sub=a.train_sub,
+               blocks={k: list(v) for k, v in ranges.items()}, val=scores(y[sp['val']], pv), test=scores(y[sp['test']], pt), **rec)
+    res['seconds']['run'] = round(time.time() - t0, 1)
+    json.dump(res, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)
+    np.savez_compressed(os.path.join(a.out, 'test_preds.npz'), y=y[sp['test']].astype(np.int8), pred=pt.argmax(1).astype(np.int8),
+                        proba=pt.astype(np.float16), y_val=y[sp['val']].astype(np.int8), pred_val=pv.argmax(1).astype(np.int8),
+                        proba_val=pv.astype(np.float16))
+    log('test ' + ' '.join(f'{k} {v:.4f}' for k, v in res['test'].items() if k != 'cm'))
+    log('val  ' + ' '.join(f'{k} {v:.4f}' for k, v in res['val'].items() if k != 'cm'))
+    log(f'done in {res["seconds"]["run"]:.0f} s')
+
+
+if __name__ == '__main__':
+    main()

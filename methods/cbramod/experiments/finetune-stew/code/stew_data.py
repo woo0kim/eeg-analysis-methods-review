@@ -11,11 +11,25 @@ def level(v):
     return 0 if v <= 3 else 1 if v <= 6 else 2
 
 
+def load_folds(spec):
+    """results/folds.json, or 'tools/folds/STEW.json#loso' (or '#kfold'): a pinned fold file of tools/folds narrowed to one protocol,
+    returned as {task: {'folds': [{'train', 'val', 'test'} subject lists]}}."""
+    path, _, protocol = spec.partition('#')
+    folds = json.load(open(path))
+    if protocol:
+        folds = {t: {'folds': folds[protocol][t]} for t in ('rest-task', 'rating3')}
+    return folds
+
+
 def split_indices(z, folds, task, fold):
-    """(train, val, test) window indices of fold k: test = fold k, validation = fold k + 1 mod 7, training = the rest."""
+    """(train, val, test) window indices of fold k: test = fold k, validation = fold k + 1 mod 7, training = the rest; or, for a fold
+    file of tools/folds (load_folds), the fold's own subject lists."""
+    subj, keep = z['subject'], np.ones(len(z['subject']), bool) if task == 'rest-task' else z['rating'] > 0
+    if 'folds' in folds[task]:
+        f = folds[task]['folds'][fold]
+        return tuple(np.where(keep & np.isin(subj, f[p]))[0] for p in ('train', 'val', 'test'))
     test_s = folds[task]['test_subjects']
     te, va = set(test_s[fold]), set(test_s[(fold + 1) % 7])
-    subj, keep = z['subject'], np.ones(len(z['subject']), bool) if task == 'rest-task' else z['rating'] > 0
     all_s = {s for t in test_s for s in t}
     tr = all_s - te - va
     return tuple(np.where(keep & np.isin(subj, sorted(g)))[0] for g in (tr, va, te))
@@ -45,7 +59,7 @@ class Windows(Dataset):
 
 def get_loaders(root, folds_path, task, fold, foundation, batch_size=64):
     z = np.load(os.path.join(root, 'windows.npz'))
-    folds = json.load(open(folds_path))
+    folds = load_folds(folds_path)
     x = z['x200'] if foundation else z['x128']
     y = labels(z, task)
     tr, va, te = split_indices(z, folds, task, fold)

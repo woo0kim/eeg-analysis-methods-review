@@ -3,6 +3,7 @@
 Run names follow the convention of the pipeline each experiment joins, so the runs sit next to the other models' runs.
 Seeds 0-4 everywhere (XGBoost's row and column subsampling in AXB and the classifier; DFT and LNT are deterministic).
 """
+import os
 import sys
 
 SEEDS = range(5)
@@ -65,6 +66,35 @@ def seed():
     for ds, split, seeds in (('SEED', 'trial555', range(5)), ('SEED', 'subject', range(4)), ('SEED-V', 'subject', range(5))):
         for s in seeds:
             yield f'{ds}__{split}__ddtf-gl-v0__s{s}', f'--dataset {ds} --protocol {split} --seed {s} --variant ddtf-gl-v0'
+
+
+# dDTF-GL+ configuration of each target (feature-tuning/results/results.json), chosen on the fixed splits' validation subjects
+PLUS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../experiments/feature-tuning/results/results.json'))
+PINNED_DS = {'BCIC-IV-2a': 'BCIC-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016': 'Mumtaz2016', 'MentalArithmetic': 'MentalArithmetic',
+             'SleepEDF': 'SleepEDF', 'SEED': 'SEED', 'SEED-V': 'SEED-V', 'STEW-rest': 'STEW', 'STEW-rating3': 'STEW'}
+
+
+@exp('subject-cv')
+def subject_cv():
+    """LOSO and subject K-fold (tools/folds): dDTF-GL (the paper's chain) and dDTF-GL+ (its tuned configuration). LOSO: seed 0;
+    K-fold: seeds 0-2 (Sleep-EDF: seed 0). STEW's K-fold is its existing 7 folds, already run (stew-cbramod-pipeline): LOSO only."""
+    import json
+    sel = {r['target']: r['selected'] for r in json.load(open(PLUS))}
+    folds_dir = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../tools/folds'))
+    for target, ds in PINNED_DS.items():
+        pins = json.load(open(os.path.join(folds_dir, f'{ds}.json')))
+        task = {'STEW-rest': 'rest-task', 'STEW-rating3': 'rating3'}.get(target)
+        for proto in ('loso', 'kfold'):
+            if ds == 'STEW' and proto == 'kfold':
+                continue
+            n = len(pins[proto][task] if task else pins[proto])
+            seeds = [0] if proto == 'loso' or ds == 'SleepEDF' else [0, 1, 2]
+            extra = f' --task {task}' if task else ''
+            for s in seeds:
+                for k in range(n):
+                    base = f'--dataset {ds} --protocol {proto} --fold {k} --seed {s}{extra}'
+                    yield f'{target}__{proto}__fold{k:03d}__ddtf-gl__s{s}', base + ' --variant ddtf-gl'
+                    yield f'{target}__{proto}__fold{k:03d}__ddtf-gl-plus__s{s}', base + f' --cfg {sel[target]}'
 
 
 if __name__ == '__main__':

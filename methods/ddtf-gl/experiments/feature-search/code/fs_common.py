@@ -1,0 +1,128 @@
+"""Shared paths, targets, run bookkeeping and validation scores of the dDTF-GL feature search.
+
+Paths (environment variables): FS_BASE the dDTF-GL code (default ../../../code, methods/ddtf-gl/code), GL_WORK the feature caches of
+the other dDTF-GL experiments (read only), FS_WORK the new feature caches, FS_RUNS the run directories (default $FS_WORK/runs; the
+committed runs are ../logs), FS_RESULTS the result files (default $FS_WORK/results; the committed ones are ../results).
+
+Targets = the subject-independent protocols dDTF-GL and dDTF-GL+ were scored on (methods/ddtf-gl/code/tune.py), with the same
+selection metric (kappa; AUROC for the two binary CBraMod datasets) and SEED's subsampling; one search seed on PhysioNet-MI,
+Mumtaz2016, STEW, SleepEDF and SEED, two on BCIC-IV-2a and MentalArithmetic. SEED-V is left out: every model is at chance there
+across subjects.
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+import numpy as np
+from sklearn.metrics import cohen_kappa_score, roc_auc_score
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.expanduser(os.environ.get('FS_BASE', os.path.join(HERE, '../../../code')))
+GL_WORK = os.path.expanduser(os.environ.get('GL_WORK', '~/repro-gl'))        # existing feature caches, read only
+FS_WORK = os.path.expanduser(os.environ.get('FS_WORK', '~/gl-feature-search'))
+RUNS = os.path.expanduser(os.environ.get('FS_RUNS', os.path.join(FS_WORK, 'runs')))
+RESULTS = os.path.expanduser(os.environ.get('FS_RESULTS', os.path.join(FS_WORK, 'results')))
+PY = sys.executable
+CB = dict(protocol='cbramod-split', folds=[None])
+TARGETS = {
+    'BCIC-IV-2a': dict(dataset='BCIC-IV-2a', **CB, seeds=[0, 1], select='kappa', chance=0.0, mi=True),
+    'PhysioNet-MI': dict(dataset='PhysioNet-MI', **CB, seeds=[0], select='kappa', chance=0.0, mi=True),
+    'Mumtaz2016': dict(dataset='Mumtaz2016', **CB, seeds=[0], select='roc_auc', chance=0.5),
+    'MentalArithmetic': dict(dataset='MentalArithmetic', **CB, seeds=[0, 1], select='roc_auc', chance=0.5),
+    'STEW-rest': dict(dataset='STEW', protocol='cbramod', task='rest-task', folds=list(range(7)), seeds=[0], select='kappa', chance=0.0),
+    'SleepEDF': dict(dataset='SleepEDF', protocol='split', folds=[None], seeds=[0], select='kappa', chance=0.0),
+    'SEED': dict(dataset='SEED', protocol='subject', folds=[None], seeds=[0], select='kappa', chance=0.0, sub=4),
+}
+OLD = ('ddtf', 'graph', 'spec', 'spect')
+NEW = ('wav', 'wavt', 'wava', 'ratio', 'rtime', 'asym', 'stat', 'statt', 'coh', 'icoh')
+CHAIN0 = 'dft=1;axb=0;proj=lnt;depth=3;trees=500;lr=0.1'      # the fixed chain of the feature screen
+
+
+def available(ds, kind):
+    if kind in OLD:
+        src = 'ddtf' if kind == 'graph' else kind
+        return os.path.exists(os.path.join(GL_WORK, 'features', ds, src, 'X.npy'))
+    return os.path.exists(os.path.join(FS_WORK, 'features', ds, kind, 'X.npy'))
+
+
+def canon(feat):
+    """Kinds in a fixed order, so the same set always gets the same id."""
+    order = OLD + NEW
+    ks = sorted(set(feat.split('+')), key=order.index)
+    return '+'.join(ks)
+
+
+def cid(feat, chain, norm):
+    return hashlib.md5(f'{canon(feat)}|{chain}|{norm}'.encode()).hexdigest()[:10]
+
+
+def run_dir(target, feat, chain, norm, fold, seed, final=False):
+    return os.path.join(RUNS, target, 'final' if final else 'search', f'{cid(feat, chain, norm)}__fold{fold}__s{seed}')
+
+
+def run(target, feat, chain, norm, fold, seed, threads, final=False):
+    t = TARGETS[target]
+    out = run_dir(target, feat, chain, norm, fold, seed, final)
+    if os.path.exists(os.path.join(out, 'metrics.json')):
+        return out
+    os.makedirs(out, exist_ok=True)
+    args = [PY, os.path.join(HERE, 'fs_run.py'), '--target', target, '--feat', canon(feat), '--chain', chain, '--norm', norm,
+            '--seed', str(seed), '--threads', str(threads), '--out', out]
+    if fold is not None:
+        args += ['--fold', str(fold)]
+    if not final and t.get('sub', 1) > 1:
+        args += ['--train-sub', str(t['sub'])]
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', **{k: str(threads) for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')})
+    with open(os.path.join(out, 'stdout.txt'), 'w') as f:
+        rc = subprocess.call(['nice', '-n', '10'] + args, stdout=f, stderr=subprocess.STDOUT, env=env)
+    if rc != 0:
+        print(f'FAILED {target} {feat} {chain} {norm} fold {fold} seed {seed}: {out}/stdout.txt', flush=True)
+    return out
+
+
+def jobs_for(target, feat, chain, norm, final=False):
+    t = TARGETS[target]
+    seeds = range(5) if final else t['seeds']
+    return [(target, feat, chain, norm, f, s, final) for f in t['folds'] for s in seeds]
+
+
+def val_score(target, feat, chain, norm):
+    """The pipeline's checkpoint metric on the validation predictions, pooled over folds, mean over the search seeds."""
+    t = TARGETS[target]
+    vals = []
+    for s in t['seeds']:
+        ys, ps, pr = [], [], []
+        for f in t['folds']:
+            z = np.load(os.path.join(run_dir(target, feat, chain, norm, f, s), 'test_preds.npz'))
+            ys.append(z['y_val'].astype(int)), ps.append(z['pred_val'].astype(int)), pr.append(z['proba_val'].astype(float))
+        y, p, q = np.concatenate(ys), np.concatenate(ps), np.concatenate(pr)
+        vals.append(roc_auc_score(y, q[:, 1]) if t['select'] == 'roc_auc' else cohen_kappa_score(y, p))
+    return float(np.mean(vals))
+
+
+def test_scores(target, feat, chain, norm, metric):
+    """Per-seed test values of the final runs (the metric pooled over folds for STEW)."""
+    from sklearn.metrics import accuracy_score, balanced_accuracy_score
+    t = TARGETS[target]
+    out = []
+    for s in range(5):
+        ys, ps, pr = [], [], []
+        for f in t['folds']:
+            z = np.load(os.path.join(run_dir(target, feat, chain, norm, f, s, final=True), 'test_preds.npz'))
+            ys.append(z['y'].astype(int)), ps.append(z['pred'].astype(int)), pr.append(z['proba'].astype(float))
+        y, p, q = np.concatenate(ys), np.concatenate(ps), np.concatenate(pr)
+        out.append({'balanced_acc': balanced_accuracy_score, 'accuracy': accuracy_score, 'kappa': cohen_kappa_score}[metric](y, p)
+                   if metric != 'roc_auc' else roc_auc_score(y, q[:, 1]))
+    return out
+
+
+def save(name, obj):
+    os.makedirs(RESULTS, exist_ok=True)
+    json.dump(obj, open(os.path.join(RESULTS, name), 'w'), indent=1)
+
+
+def load(name, default=None):
+    p = os.path.join(RESULTS, name)
+    return json.load(open(p)) if os.path.exists(p) else default

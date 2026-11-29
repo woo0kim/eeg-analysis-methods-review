@@ -9,6 +9,7 @@ docs/
 ├── reports/sleepedf/                the Sleep-EDF report, which covers every method on one dataset
 ├── reports/seed-stew/               the SEED, SEED-V and STEW report (every method), with DGCNN added
 ├── reports/review-paper/            the review-paper report: every method by dataset, patterns, target venues
+├── reports/subject-cv/              every model under subject K-fold and LOSO (the protocol since 2026-11-29)
 └── templates/                       blank weekly report template
 ```
 
@@ -28,6 +29,8 @@ narrative that went to the weekly meeting.
 | 2026-11-08 | SEED, SEED-V and STEW: all methods; DGCNN added and run on every dataset | [report](reports/seed-stew/2026-11-08_seed-stew_weekly-report.docx) | [slides](reports/seed-stew/2026-11-08_seed-stew_weekly-slides.pptx) | [cbramod/finetune-seed](../methods/cbramod/experiments/finetune-seed) and [cbramod/finetune-stew](../methods/cbramod/experiments/finetune-stew) (shared pipelines) and the `seed-cbramod-pipeline`, `stew-cbramod-pipeline`, `braindecode-seed` and `braindecode-stew` experiments of each method; [dgcnn/seed-paper-protocol](../methods/dgcnn/experiments/seed-paper-protocol), [eeg-conformer/seed-5fold](../methods/eeg-conformer/experiments/seed-5fold), [dgcnn](../methods/dgcnn) (all its experiments), [l-seqsleepnet/seed-offlabel](../methods/l-seqsleepnet/experiments/seed-offlabel), [l-seqsleepnet/stew-offlabel](../methods/l-seqsleepnet/experiments/stew-offlabel) |
 | 2026-11-17 | Review paper: every method by dataset, patterns by characteristic, target venues | [report](reports/review-paper/2026-11-17_review-paper_weekly-report.docx) | [slides](reports/review-paper/2026-11-17_review-paper_weekly-slides.pptx) | no new runs: [SUMMARY.md](../SUMMARY.md) Section 3 (Results by method; Patterns across datasets), [tools/compare_methods.py](../tools/compare_methods.py) and the other `compare_*` scripts, [literature/review-papers-reproduction-vs-citation.md](literature/review-papers-reproduction-vs-citation.md) |
 | 2026-11-20 | Review paper: subject-independent scope, every model on every dataset, dDTF-GL+ (feature tuning), FLOPs | [report](reports/review-paper/2026-11-20_review-paper_weekly-report.docx) | [slides](reports/review-paper/2026-11-20_review-paper_weekly-slides.pptx) | [ddtf-gl/feature-tuning](../methods/ddtf-gl/experiments/feature-tuning) and its final runs in the dDTF-GL pipeline experiments; [eeg-conformer/cbramod-splits](../methods/eeg-conformer/experiments/cbramod-splits), [atcnet/braindecode-cbramod-splits](../methods/atcnet/experiments/braindecode-cbramod-splits), [deepsleepnet/braindecode-cbramod-splits](../methods/deepsleepnet/experiments/braindecode-cbramod-splits), [cbramod/finetune-seed](../methods/cbramod/experiments/finetune-seed) (scratch, subject split); [tools/count_flops.py](../tools/count_flops.py); [SUMMARY.md](../SUMMARY.md) Sections 3 and 5 |
+| 2026-11-29 | dDTF-GL feature search: motor imagery and one shared representation | [report](reports/ddtf-gl/2026-11-29_ddtf-gl_weekly-report.docx) | [slides](reports/ddtf-gl/2026-11-29_ddtf-gl_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (the search, its runs, the rank grid and Figures A–C); dDTF-GL and dDTF-GL+ from [ddtf-gl/feature-tuning](../methods/ddtf-gl/experiments/feature-tuning) and its final runs |
+| 2026-11-29 | Subject K-fold for every model (now the protocol), LOSO, dDTF-GL under each protocol, each method in its paper's protocol | [report](reports/subject-cv/2026-11-29_subject-cv_weekly-report.docx) | [slides](reports/subject-cv/2026-11-29_subject-cv_weekly-slides.pptx) | [tools/folds](../tools/folds) (folds, fold injection, collection, tables) and the `subject-cv` experiment of every method ([atcnet](../methods/atcnet/experiments/subject-cv), [cbramod](../methods/cbramod/experiments/subject-cv), [ddtf-gl](../methods/ddtf-gl/experiments/subject-cv), [deepsleepnet](../methods/deepsleepnet/experiments/subject-cv), [dgcnn](../methods/dgcnn/experiments/subject-cv), [eeg-conformer](../methods/eeg-conformer/experiments/subject-cv), [eegnet](../methods/eegnet/experiments/subject-cv), [l-seqsleepnet](../methods/l-seqsleepnet/experiments/subject-cv), [labram](../methods/labram/experiments/subject-cv)); [eegnet/bciciv2a-paper-protocol](../methods/eegnet/experiments/bciciv2a-paper-protocol); [SUMMARY.md](../SUMMARY.md) Section 2 |
 
 Notes on how the reports relate to the committed code:
 
@@ -76,6 +79,24 @@ Notes on how the reports relate to the committed code:
   numbers for the report; no script in the repository makes them. From this report on, only subject-independent protocols are
   reported (subject-dependent runs stay in `methods/`, marked out of scope). The report and deck were generated from the
   2026-11-17 report and deck as templates.
+- **dDTF-GL feature search, 2026-11-29.** New runs, CPU only on mcl-server: ten new feature blocks (wavelet, band-power ratio,
+  statistical, coherence) next to dDTF-GL+'s four, chosen on validation subjects only (826 runs), and six selected sets on seeds
+  0–4 (270 runs), in `methods/ddtf-gl/experiments/feature-search` (code, runs in `logs/`, results); the repository's
+  `gl_plus.fit_predict` runs unchanged. Every new number comes from its `results/report.json`, `screen.json`, `greedy_mi.json`
+  and `greedy_all.json` (`code/reproduce.sh collect` recomputes them from `logs/`); dDTF-GL and dDTF-GL+ from the committed logs of
+  the dDTF-GL pipeline experiments. Figure C is the 11/20 rank grid with the two new settings added (`code/fs_rank.py`): the
+  repository models are read with the loaders of `tools/compare_methods.py`, `compare_stew.py`, `compare_sleepedf.py` and
+  `compare_seed.py`, and the new settings' Sleep-EDF κ is recomputed on the 20,976 common test epochs. Figures A–C:
+  `code/fs_figs.py` (`results/figures/`, the images in the report and deck). The report and deck were generated from the 2026-11-20
+  report and deck as templates.
+- **Subject K-fold, 2026-11-29.** New runs on mcl-server and mcl-server2: every model through each dataset's shared pipeline on
+  the pinned subject folds of `tools/folds` (K-fold seeds 0–2, Sleep-EDF-78 seed 0; LOSO seed 0), dDTF-GL and dDTF-GL+ under
+  both protocols (CPU), and EEGNet's own paper protocol on BCI-IV-2a. Written while the last runs were going: K-fold lacked
+  ATCNet and L-SeqSleepNet on Sleep-EDF-78 and ATCNet's seeds 1–2 on SEED / SEED-V; LOSO lacked Sleep-EDF-78 and ATCNet on
+  SEED / SEED-V. The tables are those of SUMMARY.md Section 2 (`tools/folds/summary_tables.py` over `tools/folds/results`,
+  written by `collect.py`); the fixed-split scores are SUMMARY.md's as of `2162f544` (`tools/folds/fixed_split.json`); the
+  paper-protocol table is SUMMARY.md's. The figures, the report and the deck are made by `tools/folds/report/` (`make_figs.py`,
+  `make_report.py`, `make_deck.py`; the deck's first base was the 2026-11-20 deck), so they regenerate when the last runs land.
 
 ## Templates
 

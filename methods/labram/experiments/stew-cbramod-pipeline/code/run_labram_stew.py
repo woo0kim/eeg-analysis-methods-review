@@ -8,7 +8,6 @@ With LABRAM_BD=1 the model is braindecode's Labram (../../braindecode-cbramod-sp
 usage: python run_labram_stew.py --stew_task T --stew_fold K --stew_root R --stew_folds F <LaBraM's flags> --dataset STEW
 """
 import argparse
-import json
 import os
 import sys
 
@@ -47,7 +46,7 @@ def get_dataset(args):
     sys.path.insert(0, STEW_CODE)
     import stew_data
     z = np.load(os.path.join(OURS.stew_root, 'windows.npz'))
-    folds = json.load(open(OURS.stew_folds))
+    folds = stew_data.load_folds(OURS.stew_folds)     # results/folds.json, or tools/folds/STEW.json#loso
     x, y = z['x200'], stew_data.labels(z, OURS.stew_task)
     tr, va, te = stew_data.split_indices(z, folds, OURS.stew_task, OURS.stew_fold)
     args.nb_classes = {'rest-task': 2, 'rating3': 3}[OURS.stew_task]

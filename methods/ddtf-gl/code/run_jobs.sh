@@ -13,8 +13,10 @@ mkdir -p "$WORK/runs/$EXP"
   out="$WORK/runs/$EXP/$name"
   [ -f "$out/metrics.json" ] && continue
   echo "$(date '+%F %T') start $name"
+  script=run_gl.py
+  case "$args" in *--cfg*) script=run_gl_plus.py ;; esac        # dDTF-GL+ runs (a gl_plus configuration instead of a variant)
   # shellcheck disable=SC2086
-  "$PY" "$HERE/run_gl.py" $args --out "$out" > "$out.stdout" 2>&1 || { echo "$(date '+%F %T') FAILED $name"; continue; }
+  "$PY" "$HERE/$script" $args --out "$out" > "$out.stdout" 2>&1 || { echo "$(date '+%F %T') FAILED $name"; continue; }
   rm -f "$out.stdout"                                   # run_gl.py also writes everything to $out/log.txt
   echo "$(date '+%F %T') done  $name: $(grep '^test' "$out/log.txt")"
 done

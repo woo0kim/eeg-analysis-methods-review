@@ -29,10 +29,13 @@ Sleep-EDF (version of 2013): the 20 Sleep Cassette subjects (39 nights), Fpz-Cz,
 
 ## Experiments
 
+**Protocol (since 2026-11-29): subject K-fold cross-validation**, with leave one subject out alongside: every model on the same pinned subject folds ([tools/folds](../../tools/folds)); results in [subject-cv](experiments/subject-cv) and [SUMMARY.md](../../SUMMARY.md) Section 2. The fixed-split experiments below remain for comparison.
+
 **Scope (since 2026-11-19): subject-independent protocols only.** The subject-dependent experiments below are kept, but their numbers are no longer reported in SUMMARY.md, RESULTS.md or the reports: the SEED / SEED-V trial-split runs (every subject in training and test) of [braindecode-seed](experiments/braindecode-seed).
 
 | Experiment | Dataset | Question | Finding |
 |---|---|---|---|
+| [subject-cv](experiments/subject-cv) | all 8 datasets | Every model on the same pinned subject folds of all 8 datasets: subject K-fold (the protocol since 2026-11-29) and leave one subject out | Braindecode's DeepSleepNet is first on Sleep-EDF-78, its own task (κ 0.747, level with LaBraM-Base, p = 0.63). Off-label it is fourth on both motor-imagery datasets and in the lower half on the others. |
 | [sleepedf20-20fold](experiments/sleepedf20-20fold) | Sleep-EDF-20 | Does the released code reproduce 82.0% / MF1 76.9 / κ 0.76 with the paper's 20-fold protocol? | Yes: 81.8% / 76.7 / 0.754 on exactly the paper's 41,950 epochs, with per-stage F1 within 1.4 points. The count matches because `predict.py` drops each night's last n mod 25 epochs: the paper's class counts are those after the drop. |
 | [sleepedf78-cbramod-split](experiments/sleepedf78-cbramod-split) | Sleep-EDF-78 | How does the released DeepSleepNet compare with the other models on the same 62 / 8 / 8 subject split and test epochs? | It is the weakest sequence model: κ 0.703 ± 0.010 over 3 runs on the common test set, 0.070 below L-SeqSleepNet (p = 0.003) and 0.060 below braindecode's DeepSleepNet in CBraMod's pipeline (p = 0.002). The released final-model rule overfits on this larger training set: validation accuracy peaks at fine-tuning epoch 7–10 (0.78–0.79) and ends at 0.75–0.76. The released `prepare_physionet.py` crashes on Sleep-EDF-78 (SC4362F0), so the data are written by a port. |
 | [braindecode-sleepedf](experiments/braindecode-sleepedf) | Sleep-EDF-78 | braindecode's `DeepSleepNet` as the epoch encoder of CBraMod's sleep-staging pipeline, like every other model | It ties braindecode's LaBraM for the highest balanced accuracy of all models (0.767), 0.013 above CBraMod (p = 0.027), and its κ (0.762) is level with CBraMod's. That is 0.060 κ above the released DeepSleepNet on the same split. |

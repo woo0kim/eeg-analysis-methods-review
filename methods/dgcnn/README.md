@@ -19,10 +19,13 @@ convolution, then fully connected layers. Paper: 90.40% subject-dependent and 79
 
 ## Experiments
 
+**Protocol (since 2026-11-29): subject K-fold cross-validation**, with leave one subject out alongside: every model on the same pinned subject folds ([tools/folds](../../tools/folds)); results in [subject-cv](experiments/subject-cv) and [SUMMARY.md](../../SUMMARY.md) Section 2. The fixed-split experiments below remain for comparison.
+
 **Scope (since 2026-11-19): subject-independent protocols only.** The subject-dependent experiments below are kept, but their numbers are no longer reported in SUMMARY.md, RESULTS.md or the reports: [bciciv2a-epoch-selection](experiments/bciciv2a-epoch-selection) (within-subject), the within-subject protocol of [seed-paper-protocol](experiments/seed-paper-protocol) (its leave-one-subject-out protocol stays in scope), and the SEED / SEED-V trial-split runs (every subject in training and test) of [seed-cbramod-pipeline](experiments/seed-cbramod-pipeline) and [braindecode-seed](experiments/braindecode-seed).
 
 | Experiment | Question | Finding |
 |---|---|---|
+| [subject-cv](experiments/subject-cv) | Every model on the same pinned subject folds of all 8 datasets: subject K-fold (the protocol since 2026-11-29) and leave one subject out | DGCNN loses the lead it had on Mumtaz2016 under CBraMod's fixed split (0.962 there): 0.855, third, level with dDTF-GL (p = 0.64); every model drops there, so that split's 11 test subjects were easy. It is fourth on MentalArithmetic, Sleep-EDF-78, SEED and both STEW tasks, and seventh on both motor-imagery datasets. |
 | [seed-paper-protocol](experiments/seed-paper-protocol) | Do the paper's SEED numbers reproduce, and how are they computed? | 90.40% is the peak of ~80 test evaluations over each subject's best 2 of 3 sessions. Under that rule our port gets 87.69% and the authors' own code, run unmodified, 87.59%: the 2.7 pp gap is not the port; with no test selection, 77.79%, level with a linear SVM (79.42%, p = 0.33). Across subjects the paper holds: 77.58% against its 79.95%, with no test selection, and 58.85% for the SVM. |
 | [cbramod-splits](experiments/cbramod-splits) | How does it do on CBraMod's four public datasets? | Best model on Mumtaz2016 (0.96, DE input), second to LaBraM-Base on MentalArithmetic, last on both motor-imagery datasets, where raw samples beat DE by 0.09–0.11. |
 | [bciciv2a-epoch-selection](experiments/bciciv2a-epoch-selection) | BCI-IV-2a within subject, through EEG Conformer's loop | 44–50%, over 20 points below EEG Conformer and EEGNet under every epoch rule. |

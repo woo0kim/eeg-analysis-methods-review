@@ -1,0 +1,107 @@
+dDTF-GL feature search: validation scores (search seeds) and test scores (seeds 0-4), recomputed from logs/ by fs_collect.py.
+Chain of every run: dft=1;axb=0;proj=lnt;depth=3;trees=500;lr=0.1 (standardise, all features, LNT, XGBoost); norm none.
+
+1. Screen: validation score of every block alone (kappa; AUROC on Mumtaz2016 and MentalArithmetic). share = mean over the
+   targets of (score - chance) / (best single block - chance); "-": the dataset has no such block.
+
+block     BCIC-IV-2a PhysioNet-MI   Mumtaz2016 MentalArithm    STEW-rest     SleepEDF         SEED   share
+wav           0.1244       0.1480       0.9987       0.9637       0.5914       0.6042       0.3448   0.803
+wavt          0.1013       0.2127       0.9989       0.9528       0.5685       0.5616            -   0.767
+spect         0.0584       0.1896       0.9975       0.9505       0.6008       0.5536            -   0.740
+stat          0.1209       0.1419       0.9542       0.9278       0.4486       0.5254       0.3470   0.728
+statt         0.1395       0.1710       0.9635       0.9256       0.5340       0.5173            -   0.725
+spec          0.0451       0.0841       0.9842       0.9626       0.5476       0.5462       0.3099   0.703
+wava          0.3339       0.3748       0.9950       0.6073       0.4426       0.4099       0.1288   0.702
+graph         0.1117       0.1326       1.0000       0.7478       0.5119       0.5340       0.2647   0.659
+coh           0.0683       0.1281       0.9640       0.7905       0.6866       0.3570       0.2382   0.625
+ratio         0.0255       0.0926       0.9918       0.8391       0.4991       0.5159       0.2606   0.624
+ddtf          0.1030       0.0980       1.0000       0.6752       0.5064       0.5333       0.2491   0.612
+rtime         0.1100       0.1765       0.9681       0.6222       0.2594       0.4079            -   0.509
+asym          0.1319       0.1603       0.9245       0.6157       0.4277            -       0.0806   0.463
+icoh          0.0567       0.1158       0.8849       0.6302       0.4103       0.2010       0.2162   0.440
+
+2a. Greedy search, objective "mi": mean kappa on BCI-IV-2a and PhysioNet-MI, minimum gain 0.005. Selected: wava+rtime+asym (0.3831)
+   step 0: best wava                         0.3544
+   step 1: best wava+asym                    0.3671
+   step 2: best wava+rtime+asym              0.3831
+   step 3: best graph+wava+rtime+asym        0.3789   (below the minimum gain: not kept)
+
+2b. Greedy search, objective "all": mean share of the best single block over the seven targets, minimum gain 0.01. Selected: wav+wava+asym+statt (0.9981)
+   step 0: best wav                          0.8029
+   step 1: best wav+wava                     0.9569
+   step 2: best wav+wava+asym                0.9868
+   step 3: best wav+wava+asym+statt          0.9981
+   step 4: best wav+wava+asym+stat+statt     0.9953   (below the minimum gain: not kept)
+
+3. Validation scores of the union and its parts (stage 4)
+   wav+wava+rtime+asym      all 0.9833  mi 0.3379  BCIC-IV-2a 0.2587  PhysioNet-MI 0.4172  Mumtaz2016 1.0000  MentalArithmetic 0.9586  STEW-rest 0.6293  SleepEDF 0.6211  SEED 0.3685
+   wav+wava                 all 0.9569  mi 0.3263  BCIC-IV-2a 0.2523  PhysioNet-MI 0.4002  Mumtaz2016 0.9993  MentalArithmetic 0.9647  STEW-rest 0.5893  SleepEDF 0.6085  SEED 0.3501
+   wava+rtime+asym          all 0.7926  mi 0.3831  BCIC-IV-2a 0.3721  PhysioNet-MI 0.3941  Mumtaz2016 0.9855  MentalArithmetic 0.7196  STEW-rest 0.5030  SleepEDF 0.4924  SEED 0.1355
+
+4. Test: mean +- SD over seeds 0-4; delta and Welch p against dDTF-GL and dDTF-GL+ (the committed runs). Metric: balanced
+   accuracy; accuracy pooled over the 7 test folds on STEW; kappa over all 21,080 test epochs on Sleep-EDF-78.
+
+   BCI-IV-2a (balanced_acc)
+     dDTF-GL                              0.3276 +- 0.0084
+     dDTF-GL+                             0.3347 +- 0.0054
+     wava alone (wava)                    0.3898 +- 0.0093   vs dDTF-GL +0.0622 (p 4.3e-06)   vs dDTF-GL+ +0.0550 (p 1.7e-05)
+     MI set (wava+rtime+asym)             0.5085 +- 0.0059   vs dDTF-GL +0.1809 (p 1.2e-09)   vs dDTF-GL+ +0.1738 (p 4.3e-11)
+     shared, 2 blocks (wav+wava)          0.3601 +- 0.0051   vs dDTF-GL +0.0325 (p 2.1e-04)   vs dDTF-GL+ +0.0253 (p 6.1e-05)
+     shared, 3 blocks (wav+wava+asym)     0.3573 +- 0.0035   vs dDTF-GL +0.0297 (p 5.8e-04)   vs dDTF-GL+ +0.0226 (p 1.1e-04)
+     shared set (wav+wava+asym+statt)     0.3738 +- 0.0045   vs dDTF-GL +0.0462 (p 3.4e-05)   vs dDTF-GL+ +0.0391 (p 2.1e-06)
+
+   PhysioNet-MI (balanced_acc)
+     dDTF-GL                              0.3274 +- 0.0055
+     dDTF-GL+                             0.4904 +- 0.0072
+     wava alone (wava)                    0.5931 +- 0.0049   vs dDTF-GL +0.2657 (p 9.1e-13)   vs dDTF-GL+ +0.1027 (p 2.6e-08)
+     MI set (wava+rtime+asym)             0.6035 +- 0.0055   vs dDTF-GL +0.2761 (p 7.4e-13)   vs dDTF-GL+ +0.1131 (p 7.4e-09)
+     shared, 2 blocks (wav+wava)          0.6092 +- 0.0062   vs dDTF-GL +0.2818 (p 1.3e-12)   vs dDTF-GL+ +0.1188 (p 3.9e-09)
+     shared, 3 blocks (wav+wava+asym)     0.6213 +- 0.0021   vs dDTF-GL +0.2939 (p 6.2e-10)   vs dDTF-GL+ +0.1309 (p 4.3e-07)
+     shared set (wav+wava+asym+statt)     0.6203 +- 0.0072   vs dDTF-GL +0.2929 (p 6.3e-12)   vs dDTF-GL+ +0.1299 (p 2.5e-09)
+
+   Mumtaz2016 (balanced_acc)
+     dDTF-GL                              0.9192 +- 0.0025
+     dDTF-GL+                             0.9213 +- 0.0035
+     MI set (wava+rtime+asym)             0.8824 +- 0.0029   vs dDTF-GL -0.0368 (p 3.2e-08)   vs dDTF-GL+ -0.0389 (p 8.5e-08)
+     shared, 2 blocks (wav+wava)          0.8835 +- 0.0040   vs dDTF-GL -0.0357 (p 1.1e-06)   vs dDTF-GL+ -0.0378 (p 3.1e-07)
+     shared, 3 blocks (wav+wava+asym)     0.8900 +- 0.0032   vs dDTF-GL -0.0291 (p 4.4e-07)   vs dDTF-GL+ -0.0313 (p 4.7e-07)
+     shared set (wav+wava+asym+statt)     0.9031 +- 0.0006   vs dDTF-GL -0.0161 (p 6.9e-05)   vs dDTF-GL+ -0.0182 (p 2.4e-04)
+
+   MentalArithmetic (balanced_acc)
+     dDTF-GL                              0.5833 +- 0.0282
+     dDTF-GL+                             0.7097 +- 0.0259
+     MI set (wava+rtime+asym)             0.5056 +- 0.0063   vs dDTF-GL -0.0778 (p 2.8e-03)   vs dDTF-GL+ -0.2042 (p 3.0e-05)
+     shared, 2 blocks (wav+wava)          0.7507 +- 0.0135   vs dDTF-GL +0.1674 (p 2.8e-05)   vs dDTF-GL+ +0.0410 (p 2.0e-02)
+     shared, 3 blocks (wav+wava+asym)     0.7403 +- 0.0173   vs dDTF-GL +0.1569 (p 2.1e-05)   vs dDTF-GL+ +0.0306 (p 6.5e-02)
+     shared set (wav+wava+asym+statt)     0.7361 +- 0.0210   vs dDTF-GL +0.1528 (p 1.8e-05)   vs dDTF-GL+ +0.0264 (p 1.2e-01)
+
+   STEW rest vs. task (accuracy)
+     dDTF-GL                              0.7398 +- 0.0043
+     dDTF-GL+                             0.8191 +- 0.0024
+     MI set (wava+rtime+asym)             0.7504 +- 0.0022   vs dDTF-GL +0.0106 (p 2.6e-03)   vs dDTF-GL+ -0.0687 (p 5.5e-11)
+     shared, 2 blocks (wav+wava)          0.7932 +- 0.0016   vs dDTF-GL +0.0534 (p 1.2e-06)   vs dDTF-GL+ -0.0260 (p 2.0e-07)
+     shared, 3 blocks (wav+wava+asym)     0.8098 +- 0.0032   vs dDTF-GL +0.0700 (p 6.1e-09)   vs dDTF-GL+ -0.0094 (p 9.8e-04)
+     shared set (wav+wava+asym+statt)     0.8149 +- 0.0027   vs dDTF-GL +0.0751 (p 9.8e-09)   vs dDTF-GL+ -0.0042 (p 3.1e-02)
+
+   Sleep-EDF-78 (kappa)
+     dDTF-GL                              0.5590 +- 0.0006
+     dDTF-GL+                             0.7211 +- 0.0009
+     MI set (wava+rtime+asym)             0.6044 +- 0.0017   vs dDTF-GL +0.0454 (p 4.2e-08)   vs dDTF-GL+ -0.1167 (p 9.2e-12)
+     shared, 2 blocks (wav+wava)          0.7059 +- 0.0005   vs dDTF-GL +0.1469 (p 2.0e-18)   vs dDTF-GL+ -0.0152 (p 2.5e-08)
+     shared, 3 blocks (wav+wava+asym)     0.7059 +- 0.0005   vs dDTF-GL +0.1469 (p 2.0e-18)   vs dDTF-GL+ -0.0152 (p 2.5e-08)
+     shared set (wav+wava+asym+statt)     0.7100 +- 0.0014   vs dDTF-GL +0.1510 (p 7.3e-12)   vs dDTF-GL+ -0.0111 (p 1.7e-06)
+
+   SEED, subject split (balanced_acc)
+     dDTF-GL                              0.5237 +- 0.0015
+     dDTF-GL+                             0.5473 +- 0.0052
+     MI set (wava+rtime+asym)             0.3752 +- 0.0023   vs dDTF-GL -0.1484 (p 1.3e-12)   vs dDTF-GL+ -0.1720 (p 2.6e-09)
+     shared, 2 blocks (wav+wava)          0.5524 +- 0.0023   vs dDTF-GL +0.0287 (p 8.0e-08)   vs dDTF-GL+ +0.0052 (p 9.2e-02)
+     shared, 3 blocks (wav+wava+asym)     0.5459 +- 0.0047   vs dDTF-GL +0.0222 (p 2.0e-04)   vs dDTF-GL+ -0.0014 (p 6.7e-01)
+     shared set (wav+wava+asym+statt)     0.5459 +- 0.0047   vs dDTF-GL +0.0222 (p 2.0e-04)   vs dDTF-GL+ -0.0014 (p 6.7e-01)
+
+5. Sleep-EDF-78, kappa on the common test set (20,976 epochs, SUMMARY.md), mean +- SD over seeds 0-4
+   dDTF-GL                  0.5595 +- 0.0006
+   dDTF-GL+                 0.7207 +- 0.0009
+   wava+rtime               0.6049 +- 0.0017
+   wav+wava                 0.7054 +- 0.0005
+   wav+wava+statt           0.7095 +- 0.0014
