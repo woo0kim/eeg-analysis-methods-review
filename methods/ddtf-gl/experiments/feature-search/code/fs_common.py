@@ -14,6 +14,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 
 import numpy as np
 from sklearn.metrics import cohen_kappa_score, roc_auc_score
@@ -62,21 +64,62 @@ def run_dir(target, feat, chain, norm, fold, seed, final=False):
     return os.path.join(RUNS, target, 'final' if final else 'search', f'{cid(feat, chain, norm)}__fold{fold}__s{seed}')
 
 
-def run(target, feat, chain, norm, fold, seed, threads, final=False):
+MEM_MARGIN = float(os.environ.get('FS_MEM_MARGIN_GB', 0))       # > 0: launch a run only when its estimate + this margin is free
+_LAUNCH = threading.Lock()
+
+
+def mem_available_gb():
+    for line in open('/proc/meminfo'):
+        if line.startswith('MemAvailable:'):
+            return int(line.split()[1]) / 1048576
+    return float('inf')
+
+
+def est_gb(target, feat):
+    """Rough peak memory of one run: max(3 x the float32 feature matrix, 0.4 GB per 1,000 features) + 2 GB (fitted to the runs
+    of 2026-11-30: SEED 17-34 GB, PhysioNet-MI 4-8 GB)."""
+    ds, n, F = TARGETS[target]['dataset'], 0, 0
+    for k in canon(feat).split('+'):
+        if not available(ds, k):
+            continue
+        src = os.path.join(GL_WORK, 'features', ds, 'ddtf' if k == 'graph' else k) if k in OLD else os.path.join(FS_WORK, 'features', ds, k)
+        shp = np.load(os.path.join(src, 'X.npy'), mmap_mode='r').shape
+        n = shp[0]
+        F += 20 * round((shp[1] / 5) ** 0.5) if k == 'graph' else shp[1]       # graph: 4 x 5 x C from the 5 x C x C maps
+    return max(3 * n * F * 4 / 1e9, 0.4 * F / 1000) + 2
+
+
+def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=None, out=None):
+    """One run of fs_run.py in its own process. protocol / out: a run on another protocol's folds (fs_cv.py: kfold), written to out."""
     t = TARGETS[target]
-    out = run_dir(target, feat, chain, norm, fold, seed, final)
+    out = out or run_dir(target, feat, chain, norm, fold, seed, final)
     if os.path.exists(os.path.join(out, 'metrics.json')):
         return out
+    if MEM_MARGIN > 0:           # one launch at a time; a large run holds the lock a minute so its memory shows before the next check;
+        need = est_gb(target, feat) + MEM_MARGIN          # a run that does not fit waits without blocking smaller ones
+        while True:
+            _LAUNCH.acquire()
+            if mem_available_gb() >= need:
+                break
+            _LAUNCH.release()
+            time.sleep(60)
     os.makedirs(out, exist_ok=True)
     args = [PY, os.path.join(HERE, 'fs_run.py'), '--target', target, '--feat', canon(feat), '--chain', chain, '--norm', norm,
             '--seed', str(seed), '--threads', str(threads), '--out', out]
     if fold is not None:
         args += ['--fold', str(fold)]
-    if not final and t.get('sub', 1) > 1:
+    if protocol:
+        args += ['--protocol', protocol]
+    if not final and not protocol and t.get('sub', 1) > 1:
         args += ['--train-sub', str(t['sub'])]
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', **{k: str(threads) for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')})
     with open(os.path.join(out, 'stdout.txt'), 'w') as f:
-        rc = subprocess.call(['nice', '-n', '10'] + args, stdout=f, stderr=subprocess.STDOUT, env=env)
+        proc = subprocess.Popen(['nice', '-n', '10'] + args, stdout=f, stderr=subprocess.STDOUT, env=env)
+        if MEM_MARGIN > 0:
+            if need - MEM_MARGIN > 4:
+                time.sleep(60)
+            _LAUNCH.release()
+        rc = proc.wait()
     if rc != 0:
         print(f'FAILED {target} {feat} {chain} {norm} fold {fold} seed {seed}: {out}/stdout.txt', flush=True)
     return out

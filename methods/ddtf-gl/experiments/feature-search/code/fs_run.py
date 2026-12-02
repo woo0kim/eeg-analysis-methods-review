@@ -58,6 +58,7 @@ def main():
     ap.add_argument('--chain', default='')
     ap.add_argument('--norm', default='none', choices=['none', 'subject'])
     ap.add_argument('--fold', type=int, default=None)
+    ap.add_argument('--protocol', default=None, help='override the target\'s protocol, e.g. kfold / loso (tools/folds)')
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--train-sub', type=int, default=1)
     ap.add_argument('--threads', type=int, default=int(os.environ.get('GL_THREADS', 3)))
@@ -84,7 +85,8 @@ def main():
     if os.path.exists(os.path.join(fdir, 'split_keys.json')):
         meta['_split_keys'] = json.load(open(os.path.join(fdir, 'split_keys.json')))
     X, ranges = load_blocks(ds, feat)
-    sp = protocols.splits(ds, meta, t['protocol'], t.get('task'), a.fold, a.seed)
+    proto = a.protocol or t['protocol']
+    sp = protocols.splits(ds, meta, proto, t.get('task'), a.fold, a.seed)
     if a.train_sub > 1:
         sp['train'] = sp['train'][::a.train_sub]
     y = sp['y']
@@ -96,7 +98,7 @@ def main():
     cache = None if c['dft'] >= 1 else os.path.join(FS_WORK, 'cache', ds, '+'.join(feat) + ('__subj' if a.norm == 'subject' else ''))
     (pv, pt), rec = gl_plus.fit_predict(X, y, sp['train'], [sp['val'], sp['test']], a.seed, c, groups, threads=a.threads,
                                         cache=cache, log=log)
-    res = dict(target=a.target, dataset=ds, fold=a.fold, seed=a.seed, feat='+'.join(feat), feat_asked='+'.join(want), norm=a.norm,
+    res = dict(target=a.target, dataset=ds, protocol=proto, fold=a.fold, seed=a.seed, feat='+'.join(feat), feat_asked='+'.join(want), norm=a.norm,
                chain=a.chain, host=socket.gethostname(), threads=a.threads, train_sub=a.train_sub,
                blocks={k: list(v) for k, v in ranges.items()}, val=scores(y[sp['val']], pv), test=scores(y[sp['test']], pt), **rec)
     res['seconds']['run'] = round(time.time() - t0, 1)

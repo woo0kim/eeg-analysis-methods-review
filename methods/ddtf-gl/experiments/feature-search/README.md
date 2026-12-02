@@ -1,21 +1,24 @@
-# dDTF-GL feature search: one feature set for every dataset, and one for motor imagery
+# dDTF-GL feature search: one feature set for every dataset, one for motor imagery, and one per dataset
 
 Can dDTF-GL and dDTF-GL+ do better with other features, above all on motor imagery, and does one feature representation work on at
 least three datasets (simpler wins ties)? Ten new feature blocks in the four families asked for (wavelet features, band-power ratios,
 statistical features, a coherence matrix) join dDTF-GL+'s four. dDTF-GL's chain stays fixed while features are compared; the blocks
 are chosen on the validation part of each subject-independent protocol only, and the selected sets then run on seeds 0–4 and are
-scored on the test subjects exactly as dDTF-GL and dDTF-GL+ in the same pipelines ([feature-tuning](../feature-tuning)). Report and
-deck: [docs/reports/ddtf-gl/2026-11-29](../../../../docs/reports/ddtf-gl/2026-11-29_ddtf-gl_weekly-report.docx).
+scored on the test subjects exactly as dDTF-GL and dDTF-GL+ in the same pipelines ([feature-tuning](../feature-tuning)). Reports
+and decks: [2026-11-29](../../../../docs/reports/ddtf-gl/2026-11-29_ddtf-gl_weekly-report.docx) (the shared and motor imagery sets),
+[2026-11-30](../../../../docs/reports/ddtf-gl/2026-11-30_ddtf-gl_weekly-report.docx) (blocks and chain chosen per dataset).
 
 Code: [code/fs_features.py](code/fs_features.py) (the new blocks), [fs_run.py](code/fs_run.py) (one run: the repository's
 `gl_plus.fit_predict` on a mix of blocks, unchanged), [fs_search.py](code/fs_search.py) (screen, greedy searches, final runs),
 [fs_common.py](code/fs_common.py) (targets, paths, scores), [fs_collect.py](code/fs_collect.py) (every result recomputed from
 `logs/`), [fs_rank.py](code/fs_rank.py) (the rank grid), [fs_figs.py](code/fs_figs.py) (the report's Figures A–C),
-[report/make_report.py](code/report/make_report.py) and [make_deck.py](code/report/make_deck.py) (the report and deck).
+[report/make_report.py](code/report/make_report.py) and [make_deck.py](code/report/make_deck.py) (the 11/29 report and deck);
+[fs_perds.py](code/fs_perds.py) (the per-dataset search), [report/make_report_perds.py](code/report/make_report_perds.py),
+[make_deck_perds.py](code/report/make_deck_perds.py) and [perds_data.py](code/report/perds_data.py) (the 11/30 report and deck).
 
 **Protocol.** The fixed subject-independent splits of SUMMARY.md's 11/20 rank grid (CBraMod's splits, STEW's shared 7 folds,
 Sleep-EDF-78's 62 / 8 / 8 subjects, SEED's subject split). Since 2026-11-29 the repository's protocol is subject K-fold
-([subject-cv](../subject-cv)); the two new sets have not been run there yet.
+([subject-cv](../subject-cv)); none of the new settings has been run there yet.
 
 ## Best settings
 
@@ -23,6 +26,7 @@ Sleep-EDF-78's 62 / 8 / 8 subjects, SEED's subject split). Since 2026-11-29 the 
 |---|---|---|---|
 | **Shared set** | `wav+wava+asym+statt`: wavelet sub-band energy, the slow waveform below ~4 Hz, left–right band-power asymmetry, 1-s variance and Hjorth parameters (`asym` is left out on Sleep-EDF-78, which has no left / right pairs; `statt` on SEED, whose 1-s windows have no segments) | standardise, all features (no DFT selection, no AXB), LNT projections, XGBoost depth 3, 500 trees, learning rate 0.1 | one configuration for every dataset |
 | **Motor imagery set** | `wava+rtime+asym`: the slow waveform, band power of each 1-s segment relative to the window, asymmetry | the same | BCI-IV-2a only: on PhysioNet-MI the shared set is higher (0.620 vs. 0.604) |
+| **Per dataset** | each dataset's own greedy pick ([below](#per-dataset-search)): BCI-IV-2a `wava+rtime+asym`, PhysioNet-MI `wav+wava+rtime`, Mumtaz2016 `graph`, MentalArithmetic `wav+asym`, STEW `wav+coh`, Sleep-EDF-78 `wav+ratio+rtime`, SEED `wav+stat` | dDTF-GL+'s chain stages on top: changed on BCI-IV-2a, MentalArithmetic, STEW and Sleep-EDF-78 | the best scores, at the price of a search per dataset |
 
 The shared set is 1,001–4,140 input features per window (592 on Sleep-EDF-78's two channels); a run takes 85 s (MentalArithmetic) to
 44 min (SEED) on 3 CPU threads. No dDTF, graph or coherence block was selected by either search.
@@ -117,10 +121,49 @@ grid); they rank the repository's nine models only.
 - **Connectivity was never chosen.** No dDTF, graph or coherence block was selected; the best fourth block of the motor-imagery
   search was `graph`, and it lowered the score.
 
+## Per-dataset search
+
+(2026-11-30, [code/fs_perds.py](code/fs_perds.py).) dDTF-GL+ chose its blocks among six preset sets of its four blocks and tuned its
+chain; the shared set chose from all 14 blocks, once for every dataset, with the chain fixed. Here each dataset gets its own greedy
+search over the blocks it has, on validation data only and with the chain fixed: start from its best single block in the screen, add
+the block that raises its validation score most, stop below +0.005; candidates within 0.001 are tied and the lowest validation log
+loss wins (this only decides Mumtaz2016: `ddtf` and `graph` both reach AUROC 1.000 alone, and all 13 additions to `graph` 0.999 or more). Then dDTF-GL+'s chain stages run on the chosen
+blocks with tune.py's candidates and rule (projections, then DFT / AXB, then XGBoost; a candidate replaces the chain only with a
+strictly higher validation score), and the blocks run on seeds 0–4 with the fixed chain (`pd_feat_<target>`) and with the tuned chain
+(`pd_full_<target>`). 462 new validation runs and 110 test runs; the runs of the screen and both greedy searches were reused.
+
+| Dataset | Blocks (validation score after each step) | Chain chosen (validation) | dDTF-GL+ | Shared set | Per-dataset blocks | + tuned chain (p vs. dDTF-GL+) | Best other model |
+|---|---|---|---|---|---|---|---|
+| BCI-IV-2a | `wava` 0.334 → +`asym` 0.357 → +`rtime` 0.372 | LNT + LDA + both SVMs; depth 6, 1,000 trees, lr 0.05 (0.394) | 0.3347 | 0.3738 | 0.5085 | **0.5174** (< 0.001) | EEGNet 0.5288 (level, p = 0.55) |
+| PhysioNet-MI | `wava` 0.375 → +`wav` 0.400 → +`rtime` 0.422 | unchanged | 0.4904 | **0.6203** | 0.6159 | 0.6159 (< 0.001) | CBraMod 0.6265 |
+| Mumtaz2016 | `graph` 1.000 (tie-break) | unchanged | **0.9213** | 0.9031 | 0.9190 | 0.9190 (0.26) | DGCNN 0.9619 |
+| MentalArithmetic | `wav` 0.964 → +`asym` 0.972 | AXB on (0.973) | 0.7097 | 0.7361 | 0.7632 | **0.7708** (0.029) | ATCNet 0.6951 |
+| STEW rest vs. task | `coh` 0.687 → +`wav` 0.748 | LNT + LDA + both SVMs; depth 6, 1,000 trees, lr 0.05 (0.759) | 0.8191 | 0.8149 | 0.8725 | **0.8744** (< 0.001) | LaBraM-Base 0.8179 |
+| Sleep-EDF-78 (κ) | `wav` 0.604 → +`rtime` 0.615 → +`ratio` 0.628 | LNT + LDA; depth 6, 1,000 trees, lr 0.05 (0.636) | 0.7211 | 0.7100 | 0.7210 | **0.7309** (< 0.001) | LaBraM-Base 0.7727 (common epochs) |
+| SEED, subject split | `stat` 0.347 → +`wav` 0.365 | unchanged | 0.5473 | 0.5459 | **0.5588** | 0.5588 (0.005) | LaBraM-Base 0.5822 |
+
+Rank grid with the two per-dataset rows (`results/ranking_perds.txt`, `results/figures/fig_ranks_perds_doc.png`; Sleep-EDF-78 on the
+common epochs): mean rank over the seven settings, per-dataset blocks with tuned chain 3.29, with fixed chain 3.71, LaBraM-Base 5.14,
+shared set 5.86, CBraMod 6.00, dDTF-GL+ 6.14, ATCNet 6.29. With the tuned chain it is first on MentalArithmetic and STEW, third on
+BCI-IV-2a and SEED, fourth on PhysioNet-MI, fifth on Mumtaz2016 and sixth of 14 on Sleep-EDF-78.
+
+- **The blocks do the work.** Above dDTF-GL+ on six of seven datasets (level on Mumtaz2016); the chain stages changed the chain on
+  four and add +0.002 to +0.010 on test there.
+- **Coherence for STEW.** `coh` is STEW's best single block. The shared search tried it (at its step 2, `wav+wava+coh` raised STEW's
+  validation κ to 0.733, against 0.621 with `asym`) but it lowered both motor imagery datasets, MentalArithmetic and SEED. On its own
+  search STEW reaches 0.874, +0.055 over dDTF-GL+ and +0.056 over LaBraM-Base.
+- **Motor imagery.** BCI-IV-2a picks the motor imagery set again, and the tuned chain brings it level with EEGNet. PhysioNet-MI's own
+  pick is level with the shared set (p = 0.33).
+- **Mumtaz2016 is a tie-break.** Validation cannot separate the candidates; the pick, `graph`, is level with dDTF-GL+ (whose blocks
+  are `ddtf` + `graph`).
+- **Small sets.** One to three blocks per dataset; `wav` is in five of the seven.
+
 ## Caveats
 
-- The chain was fixed. dDTF-GL+ tuned its chain per dataset, so part of the shortfall on Mumtaz2016, STEW and Sleep-EDF-78 may be
-  the chain, not the features.
+- The shared set's chain is fixed. The per-dataset search tunes it on top: there the chain adds at most +0.010, so the shared set's
+  shortfall against dDTF-GL+ on Mumtaz2016, STEW and Sleep-EDF-78 is mostly the blocks (on Sleep-EDF-78 about half is the chain).
+- The per-dataset settings are a search per dataset, as dDTF-GL+ is; BCI-IV-2a chooses on two validation subjects, Mumtaz2016 by a
+  tie-break, and MentalArithmetic varies across seeds (SD 0.042 with the tuned chain).
 - On Mumtaz2016 the validation AUROC is at least 0.95 for 12 of the 14 blocks (1.000 for `ddtf` and `graph`), so that target barely
   steers the all-target search.
 - `wava` is the waveform below ~4 Hz; on motor imagery it may partly carry eye or movement artefacts locked to the cue. Not checked.
@@ -131,22 +174,24 @@ grid); they rank the repository's nine models only.
 
 ```bash
 code/reproduce.sh collect    # results/ recomputed from logs/ (compared with results/), the rank grid and Figures A-C; no data
-code/reproduce.sh report     # the 2026-11-29 report and deck from results/, into results_rerun/
-code/reproduce.sh train      # the new features, the screen, both searches and the final runs (CPU; see the script)
+code/reproduce.sh report     # the 2026-11-29 and 2026-11-30 reports and decks from results/, into results_rerun/
+code/reproduce.sh train      # the new features, the screen, both searches, the per-dataset search and the final runs (CPU)
 ```
 
 `collect` needs numpy, scipy and scikit-learn (matplotlib for the figures); every committed value is reproduced (largest difference
-3e-16) and every run directory in `logs/` is read. `report` rebuilds the report and deck identical, part for part, to the files in
-`docs/reports/ddtf-gl`.
+3e-16) and every run directory in `logs/` is read; the per-dataset searches are replayed step by step with fs_perds.py's own code
+(largest difference 2e-16). `report` rebuilds both reports and decks identical, part for part, to the files in `docs/reports/ddtf-gl`.
 
 ## Layout
 
 `results/screen.json` (every block's validation score), `greedy_mi.json` and `greedy_all.json` (each step's candidates and scores),
 `val_extra.json` (the union of the two sets), `finals.json` (the sets run on seeds 0–4), `report.json` (their test scores, Δ and p
 against dDTF-GL and dDTF-GL+), `baselines.json` (dDTF-GL, dDTF-GL+ from the pipeline experiments' committed runs),
-`sleepedf_common.json` (Sleep-EDF-78 κ on the common test epochs), `ranking.json` / `ranking.txt` (the rank grid), `results.txt`,
-`figures/`; `logs/<target>/{search,final}/<config id>__fold<k>__s<seed>/` (`metrics.json`, `test_preds.npz` with the validation and
-test predictions, `log.txt`), `logs/stages/` (the feature extraction and search logs).
+`sleepedf_common.json` (Sleep-EDF-78 κ on the common test epochs), `ranking.json` / `ranking.txt` (the rank grid),
+`perds_<target>.json` (each per-dataset search: every step's candidates, scores and log losses, the chain stages),
+`ranking_perds.json` / `ranking_perds.txt` (the rank grid with the per-dataset rows), `results.txt`, `figures/`; `logs/<target>/{search,final}/<config id>__fold<k>__s<seed>/` (`metrics.json`, `test_preds.npz` with the validation and
+test predictions, `log.txt`), `logs/stages/` (the feature extraction and search logs; `perds.log` and `perds_first_start.log` for the
+per-dataset search).
 
 ## Run configuration and provenance
 
@@ -156,3 +201,9 @@ committed); dDTF-GL+'s blocks read from the feature-tuning caches (`$GL_WORK`). 
 identical to the working tree of 2026-11-29 (`gl_plus.py`, `protocols.py`); with LNT as the only projection the subject groups that
 changed there are not used. Runs: 2026-11-28 19:33 to 11-29 16:47 (UTC) in `~/gl-feature-search` on mcl-server; 162 run-hours in
 total (search 123, final runs 40).
+
+Per-dataset search: 2026-11-29 23:24 to 11-30 23:47 (UTC), code identical to `4f266019` (`methods/ddtf-gl/code`,
+`tools/folds/subjects.py`, whose subject rule the stacked LDA / SVM projections use). The first start was stopped at 11-30 15:15:
+the shared server had run out of memory (another user's processes held 383 of 503 GB) and its runs had been swapping for 15 hours.
+It restarted with a memory guard (`FS_MEM_MARGIN_GB=24`: a run starts only when its estimate, fs_common.est_gb, plus 24 GB is free;
+4 runs at a time plus 1 for SEED); finished runs were kept.

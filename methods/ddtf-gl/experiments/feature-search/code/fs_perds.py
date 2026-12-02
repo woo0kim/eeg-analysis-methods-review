@@ -2,7 +2,8 @@
 chain CHAIN0), then dDTF-GL+'s chain stages on the selected blocks (tune.py: projections, counts, classifier), then seeds 0-4 of
 both: pd_feat_<target> (the selected blocks, CHAIN0) and pd_full_<target> (the selected blocks and the selected chain).
 
-  python fs_perds.py [--targets T1,T2] [--workers 5] [--threads 3] [--min-gain 0.005] [--max-steps 6]
+  python fs_perds.py [--targets T1,T2] [--workers 5] [--seed-workers 1] [--threads 3] [--min-gain 0.005] [--max-steps 6]
+  FS_MEM_MARGIN_GB=24: a run starts only when its memory estimate + 24 GB is free (fs_common.est_gb); the server is shared
 
 Blocks: every block the target has a screen score for (fs_search.py screen). Greedy: step 0 is the best single block; each step adds
 the block that raises the target's validation score (the pipeline's checkpoint metric, as in the other searches) most, and only by
@@ -144,15 +145,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--targets', default='')
     ap.add_argument('--workers', type=int, default=5)
+    ap.add_argument('--seed-workers', type=int, default=1)
     ap.add_argument('--threads', type=int, default=3)
     ap.add_argument('--min-gain', type=float, default=0.005)
     ap.add_argument('--max-steps', type=int, default=6)
     a = ap.parse_args()
     heavy = ['SleepEDF', 'SEED', 'PhysioNet-MI']                    # long runs first in the shared queue
     targets = a.targets.split(',') if a.targets else sorted(TARGETS, key=lambda k: heavy.index(k) if k in heavy else 9)
-    pool = ThreadPoolExecutor(a.workers)
-    runner = lambda jobs: run_all(pool, jobs, a.threads)  # noqa: E731
-    threads = [threading.Thread(target=pipeline, args=(tg, runner, a), name=tg) for tg in targets]
+    # SEED's runs (17-38 GB each) get their own pool, so one waiting for memory (FS_MEM_MARGIN_GB) never holds up the others
+    pools = {'SEED': ThreadPoolExecutor(a.seed_workers)}
+    shared = ThreadPoolExecutor(a.workers)
+    threads = [threading.Thread(target=pipeline, args=(tg, lambda jobs, p=pools.get(tg, shared): run_all(p, jobs, a.threads), a), name=tg)
+               for tg in targets]
     for th in threads:
         th.start()
         time.sleep(2)
