@@ -35,7 +35,7 @@ MODELS = ['labram', 'cbramod', 'eegnet', 'conformer', 'bd-atcnet', 'bd-deepsleep
           'ddtf-gl-shared', 'ddtf-gl-pd']
 MLABEL = {'eegnet': 'EEGNet', 'conformer': 'EEG Conformer', 'bd-atcnet': 'ATCNet (bd)', 'bd-deepsleepnet': 'DeepSleepNet (bd)', 'dgcnn': 'DGCNN',
           'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'lseqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL', 'ddtf-gl-plus': 'dDTF-GL+',
-          'ddtf-gl-shared': 'dDTF-GL, shared set', 'ddtf-gl-pd': 'dDTF-GL, per-dataset set'}
+          'ddtf-gl-shared': 'dDTF-GL shared set', 'ddtf-gl-pd': 'dDTF-GL per-dataset set'}
 GROUP = {'labram': 'Foundation', 'cbramod': '', 'eegnet': 'Small, raw input', 'conformer': '', 'bd-atcnet': '', 'bd-deepsleepnet': 'Sleep',
          'lseqsleepnet': '', 'dgcnn': 'Spectral input', 'ddtf-gl': '', 'ddtf-gl-plus': 'Tuned here', 'ddtf-gl-shared': '', 'ddtf-gl-pd': ''}
 # ddtf-gl-shared / ddtf-gl-pd: the dDTF-GL chain on the feature search's blocks (methods/ddtf-gl/experiments/feature-search, runs in its

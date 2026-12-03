@@ -16,12 +16,14 @@ import numpy as np  # noqa: E402
 
 REPO, OUT = sys.argv[1:3]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
-from summary_tables import DATASETS, MLABEL, MODELS, SHORT, Tables, head  # noqa: E402
+from summary_tables import DATASETS, MLABEL, MODELS, SHORT, Tables, head, na  # noqa: E402
 
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
 fixed = json.load(open(os.path.join(REPO, 'tools/folds/fixed_split.json')))['scores']
 INK, MUTED, GRID, SURF = '#0b0b0b', '#52514e', '#e4e3df', '#ffffff'
 BLUE, ORANGE, GREY = '#2a78d6', '#eb6834', '#b9b8b2'
+AQUA, YELLOW = '#1baf7a', '#eda100'      # categorical slots 3-4 (dataviz palette; validated with slots 1-2)
+DCOL = {'ddtf-gl-plus': BLUE, 'ddtf-gl': ORANGE, 'ddtf-gl-shared': AQUA, 'ddtf-gl-pd': YELLOW}
 RAMP = ['#0d366b', '#184f95', '#256abf', '#3987e5', '#6da7ec', '#9ec5f4', '#b7d3f6', '#cde2fb', '#e6effa', '#f1f6fd']   # rank 1 .. 10
 plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 9, 'axes.edgecolor': GRID, 'axes.labelcolor': MUTED,
                      'xtick.color': MUTED, 'ytick.color': MUTED, 'figure.facecolor': SURF, 'axes.facecolor': SURF})
@@ -35,8 +37,7 @@ for i, m in enumerate(models):
         r = t.res.get((ds, 'kfold', m))
         if rk is None:
             ax.add_patch(plt.Rectangle((j, i), 0.96, 0.92, color='#f3f2ef'))
-            na = m == 'lseqsleepnet' and ds != 'SleepEDF'
-            ax.text(j + 0.48, i + 0.46, 'n.a.' if na else 'running', ha='center', va='center', fontsize=7, color=MUTED)
+            ax.text(j + 0.48, i + 0.46, 'n.a.' if na(m, ds) else 'running', ha='center', va='center', fontsize=7, color=MUTED)
             continue
         c = RAMP[min(rk[0], len(RAMP)) - 1]
         ax.add_patch(plt.Rectangle((j, i), 0.96, 0.92, color=c))
@@ -75,7 +76,7 @@ for ax, ds in zip(axes, sets):
             continue
         pts.append((m, f, r['pooled'][h][0]))
     for m, f, k in sorted(pts, key=lambda p: p[0].startswith('ddtf')):
-        col = BLUE if m == 'ddtf-gl-plus' else ORANGE if m == 'ddtf-gl' else GREY
+        col = DCOL.get(m, GREY)
         lw, z = (2.0, 3) if m.startswith('ddtf') else (1.2, 1)
         ax.plot([0, 1], [f, k], color=col, lw=lw, zorder=z, solid_capstyle='round')
         ax.scatter([0, 1], [f, k], s=16, color=col, zorder=z + 1, edgecolors=SURF, linewidths=1)
@@ -89,10 +90,10 @@ for ax, ds in zip(axes, sets):
     ax.tick_params(axis='y', labelsize=7, length=0); ax.tick_params(axis='x', length=0)
     for s in ('top', 'right', 'left'):
         ax.spines[s].set_visible(False)
-handles = [plt.Line2D([], [], color=BLUE, lw=2, marker='o', ms=4, label='dDTF-GL+'),
-           plt.Line2D([], [], color=ORANGE, lw=2, marker='o', ms=4, label='dDTF-GL'),
-           plt.Line2D([], [], color=GREY, lw=1.2, marker='o', ms=4, label='every other model')]
-fig.legend(handles=handles, loc='lower center', ncol=3, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.0))
+handles = [plt.Line2D([], [], color=DCOL[m], lw=2, marker='o', ms=4, label=MLABEL[m])
+           for m in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd')] + \
+          [plt.Line2D([], [], color=GREY, lw=1.2, marker='o', ms=4, label='every other model')]
+fig.legend(handles=handles, loc='lower center', ncol=5, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.0))
 fig.tight_layout(rect=(0, 0.07, 1, 1))
 fig.savefig(os.path.join(OUT, 'fig_slopes.png'), facecolor=SURF)
 plt.close(fig)

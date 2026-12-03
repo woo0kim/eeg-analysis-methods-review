@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold ATCNet is second on BCI-IV-2a, PhysioNet-MI and MentalArithmetic (level with the best on the first and last, p ≥ 0.43; below CBraMod on PhysioNet-MI, p = 0.002), fourth on Sleep-EDF-78 (κ 0.741, level with the first, p = 0.28), sixth on Mumtaz2016, sixth to seventh on STEW and last on SEED.
+**Answer.** Under subject K-fold ATCNet is second on BCI-IV-2a and PhysioNet-MI (level with the best on BCI-IV-2a, p = 0.43; below CBraMod on PhysioNet-MI, p = 0.002), third on MentalArithmetic (level with the best, p = 0.64), fourth on Sleep-EDF-78 (κ 0.741, level with the first, p = 0.28), eighth on Mumtaz2016, sixth to ninth on STEW and last on SEED.
 
 ## Results
 
@@ -10,14 +10,14 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 
 | Dataset | Metric | K-fold: score ± SD (rank / n) | vs. best | LOSO (rank / n) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| BCI-IV-2a | balanced acc | 0.5349 ± 0.0293 (2 / 9) | p = 0.426 | 0.5378 (2 / 9) | 0.4898 |
-| PhysioNet-MI | balanced acc | 0.6036 ± 0.0016 (2 / 9) | p = 0.002 | 0.6107 (2 / 9) | 0.6142 |
-| Mumtaz2016 | balanced acc | 0.8316 ± 0.0034 (6 / 9) | p = 0.022 | 0.8808 (2 / 9) | 0.9077 |
-| MentalArithmetic | balanced acc | 0.6596 ± 0.0463 (2 / 9) | p = 0.639 | 0.6586 (4 / 9) | 0.6951 |
-| Sleep-EDF-78 | kappa | 0.7409 (4 / 10) | p = 0.275 | – | 0.7709 |
-| SEED | balanced acc | 0.5011 ± 0.0040 (9 / 9) | p = 0.001 | – | 0.5410 |
+| BCI-IV-2a | balanced acc | 0.5349 ± 0.0293 (2 / 11) | p = 0.426 | 0.5378 (2 / 9) | 0.4898 |
+| PhysioNet-MI | balanced acc | 0.6036 ± 0.0016 (2 / 11) | p = 0.002 | 0.6107 (2 / 9) | 0.6142 |
+| Mumtaz2016 | balanced acc | 0.8316 ± 0.0034 (8 / 11) | p = 0.022 | 0.8808 (2 / 9) | 0.9077 |
+| MentalArithmetic | balanced acc | 0.6596 ± 0.0463 (3 / 11) | p = 0.639 | 0.6586 (4 / 9) | 0.6951 |
+| Sleep-EDF-78 | kappa | 0.7409 (4 / 12) | p = 0.275 | – | 0.7709 |
+| SEED | balanced acc | 0.5011 ± 0.0040 (11 / 11) | p < 0.001 | – | 0.5410 |
 | SEED-V | balanced acc | 0.2633 ± 0.0088 (7 / 9) | p = 0.064 | running (1/16) | 0.2528 |
-| STEW 2-class | accuracy | 0.7257 ± 0.0054 (7 / 9) | p < 0.001 | 0.7200 (8 / 9) | 0.7257 |
+| STEW 2-class | accuracy | 0.7257 ± 0.0054 (9 / 11) | p < 0.001 | 0.7200 (8 / 9) | 0.7257 |
 | STEW 3-level | accuracy | 0.5290 ± 0.0057 (6 / 9) | p = 0.004 | 0.5467 (5 / 9) | 0.5290 |
 
 ## Setup
@@ -35,7 +35,8 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 ```bash
 # recompute every number of every model (numpy, scipy, scikit-learn; no data, no GPU)
 python tools/folds/link_stew_kfold.py /tmp/stewk          # STEW's K-fold runs live in the earlier STEW experiments
-python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk
+python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk \
+    methods/ddtf-gl/experiments/feature-search/logs/*/cv      # the feature search's shared and per-dataset sets
 python tools/folds/summary_tables.py /tmp/folds
 # re-run (GPU servers, data under $EEG_DATA_ROOT): queue a model on a dataset's folds
 python tools/folds/add_jobs.py <dataset> kfold <model> --tier 1 --seeds 0 1 2 && python tools/run_queue.py 0 1 2 3

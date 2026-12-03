@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold EEG Conformer is first on BCI-IV-2a (0.550; ATCNet and EEGNet level, p ≥ 0.16), and in the lower half everywhere else: last on Mumtaz2016, sixth to eighth on PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, SEED and both STEW tasks.
+**Answer.** Under subject K-fold EEG Conformer is first on BCI-IV-2a (0.550; ATCNet and EEGNet level, p ≥ 0.16), and in the lower half everywhere else: last on Mumtaz2016, eighth to tenth on PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, SEED and both STEW tasks.
 
 ## Results
 
@@ -10,14 +10,14 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 
 | Dataset | Metric | K-fold: score ± SD (rank / n) | vs. best | LOSO (rank / n) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| BCI-IV-2a | balanced acc | 0.5502 ± 0.0061 (1 / 9) | best | 0.5164 (5 / 9) | 0.5042 |
-| PhysioNet-MI | balanced acc | 0.5720 ± 0.0032 (6 / 9) | p < 0.001 | 0.5788 (6 / 9) | 0.5787 |
-| Mumtaz2016 | balanced acc | 0.7484 ± 0.0266 (9 / 9) | p < 0.001 | 0.8143 (9 / 9) | 0.8747 |
-| MentalArithmetic | balanced acc | 0.6075 ± 0.0328 (7 / 9) | p = 0.018 | 0.6123 (8 / 9) | 0.5438 |
-| Sleep-EDF-78 | kappa | 0.6684 (8 / 10) | p = 0.002 | running (2/78) | 0.6876 |
-| SEED | balanced acc | 0.5068 ± 0.0082 (8 / 9) | p = 0.005 | 0.5272 (5 / 8) | 0.5378 |
+| BCI-IV-2a | balanced acc | 0.5502 ± 0.0061 (1 / 11) | best | 0.5164 (5 / 9) | 0.5042 |
+| PhysioNet-MI | balanced acc | 0.5720 ± 0.0032 (8 / 11) | p < 0.001 | 0.5788 (6 / 9) | 0.5787 |
+| Mumtaz2016 | balanced acc | 0.7484 ± 0.0266 (11 / 11) | p < 0.001 | 0.8143 (9 / 9) | 0.8747 |
+| MentalArithmetic | balanced acc | 0.6075 ± 0.0328 (9 / 11) | p = 0.018 | 0.6123 (8 / 9) | 0.5438 |
+| Sleep-EDF-78 | kappa | 0.6684 (10 / 12) | p = 0.002 | running (2/78) | 0.6876 |
+| SEED | balanced acc | 0.5068 ± 0.0082 (10 / 11) | p < 0.001 | 0.5272 (5 / 8) | 0.5378 |
 | SEED-V | balanced acc | 0.2686 ± 0.0039 (5 / 9) | p = 0.005 | 0.2625 (6 / 8) | 0.2366 |
-| STEW 2-class | accuracy | 0.7364 ± 0.0151 (6 / 9) | p < 0.001 | 0.7606 (5 / 9) | 0.7364 |
+| STEW 2-class | accuracy | 0.7364 ± 0.0151 (8 / 11) | p < 0.001 | 0.7606 (5 / 9) | 0.7364 |
 | STEW 3-level | accuracy | 0.5118 ± 0.0173 (8 / 9) | p < 0.001 | 0.5247 (7 / 9) | 0.5118 |
 
 ## Setup
@@ -35,7 +35,8 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 ```bash
 # recompute every number of every model (numpy, scipy, scikit-learn; no data, no GPU)
 python tools/folds/link_stew_kfold.py /tmp/stewk          # STEW's K-fold runs live in the earlier STEW experiments
-python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk
+python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk \
+    methods/ddtf-gl/experiments/feature-search/logs/*/cv      # the feature search's shared and per-dataset sets
 python tools/folds/summary_tables.py /tmp/folds
 # re-run (GPU servers, data under $EEG_DATA_ROOT): queue a model on a dataset's folds
 python tools/folds/add_jobs.py <dataset> kfold <model> --tier 1 --seeds 0 1 2 && python tools/run_queue.py 0 1 2 3

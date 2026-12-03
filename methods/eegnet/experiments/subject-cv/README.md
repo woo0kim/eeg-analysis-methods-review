@@ -10,14 +10,14 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 
 | Dataset | Metric | K-fold: score ± SD (rank / n) | vs. best | LOSO (rank / n) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| BCI-IV-2a | balanced acc | 0.5258 ± 0.0218 (3 / 9) | p = 0.164 | 0.5203 (4 / 9) | 0.5288 |
-| PhysioNet-MI | balanced acc | 0.5851 ± 0.0026 (5 / 9) | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
-| Mumtaz2016 | balanced acc | 0.8365 ± 0.0286 (5 / 9) | p = 0.561 | 0.8400 (8 / 9) | 0.8828 |
-| MentalArithmetic | balanced acc | 0.6154 ± 0.0292 (6 / 9) | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
-| Sleep-EDF-78 | kappa | 0.6498 (9 / 10) | p = 0.002 | – | 0.6815 |
-| SEED | balanced acc | 0.5126 ± 0.0088 (7 / 9) | p = 0.007 | 0.5117 (7 / 8) | 0.5227 |
+| BCI-IV-2a | balanced acc | 0.5258 ± 0.0218 (3 / 11) | p = 0.164 | 0.5203 (4 / 9) | 0.5288 |
+| PhysioNet-MI | balanced acc | 0.5851 ± 0.0026 (7 / 11) | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
+| Mumtaz2016 | balanced acc | 0.8365 ± 0.0286 (7 / 11) | p = 0.561 | 0.8400 (8 / 9) | 0.8828 |
+| MentalArithmetic | balanced acc | 0.6154 ± 0.0292 (8 / 11) | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
+| Sleep-EDF-78 | kappa | 0.6498 (11 / 12) | p = 0.002 | – | 0.6815 |
+| SEED | balanced acc | 0.5126 ± 0.0088 (9 / 11) | p < 0.001 | 0.5117 (7 / 8) | 0.5227 |
 | SEED-V | balanced acc | 0.2755 ± 0.0026 (3 / 9) | p = 0.041 | 0.2606 (7 / 8) | 0.2468 |
-| STEW 2-class | accuracy | 0.6648 ± 0.0061 (9 / 9) | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |
+| STEW 2-class | accuracy | 0.6648 ± 0.0061 (11 / 11) | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |
 | STEW 3-level | accuracy | 0.4975 ± 0.0200 (9 / 9) | p < 0.001 | 0.4932 (9 / 9) | 0.4975 |
 
 ## Setup
@@ -35,7 +35,8 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 ```bash
 # recompute every number of every model (numpy, scipy, scikit-learn; no data, no GPU)
 python tools/folds/link_stew_kfold.py /tmp/stewk          # STEW's K-fold runs live in the earlier STEW experiments
-python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk
+python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk \
+    methods/ddtf-gl/experiments/feature-search/logs/*/cv      # the feature search's shared and per-dataset sets
 python tools/folds/summary_tables.py /tmp/folds
 # re-run (GPU servers, data under $EEG_DATA_ROOT): queue a model on a dataset's folds
 python tools/folds/add_jobs.py <dataset> kfold <model> --tier 1 --seeds 0 1 2 && python tools/run_queue.py 0 1 2 3

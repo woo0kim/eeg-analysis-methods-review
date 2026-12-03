@@ -16,9 +16,9 @@ from summary_tables import DATASETS, MLABEL, SHORT, Tables, fmt_p, head, p_value
 M = os.path.normpath(os.path.join(HERE, '../../methods'))
 METHOD = {'eegnet': ['eegnet'], 'eeg-conformer': ['conformer'], 'atcnet': ['bd-atcnet'], 'deepsleepnet': ['bd-deepsleepnet'],
           'dgcnn': ['dgcnn'], 'labram': ['labram'], 'cbramod': ['cbramod'], 'l-seqsleepnet': ['lseqsleepnet'],
-          'ddtf-gl': ['ddtf-gl', 'ddtf-gl-plus']}
+          'ddtf-gl': ['ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd']}
 TITLE = {'eegnet': 'EEGNet', 'eeg-conformer': 'EEG Conformer', 'atcnet': 'ATCNet', 'deepsleepnet': 'DeepSleepNet', 'dgcnn': 'DGCNN',
-         'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'l-seqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL and dDTF-GL+'}
+         'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'l-seqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL, dDTF-GL+ and the feature-search sets'}
 IMPL = {
     'eegnet': 'our PyTorch EEGNet-8,2, the model of [pytorch-cbramod-splits](../pytorch-cbramod-splits) (CBraMod pipeline) and of the SEED, '
               'Sleep-EDF and STEW pipeline experiments',
@@ -36,38 +36,47 @@ IMPL = {
     'l-seqsleepnet': "the released TensorFlow 1.15 code with the flags of [sleepedf78-cbramod-split](../sleepedf78-cbramod-split) "
                      '(Sleep-EDF) and [stew-offlabel](../stew-offlabel) (STEW, off-label); only the file lists change',
     'ddtf-gl': 'our implementation of the paper\'s chain (dDTF-GL) and its configuration tuned on the fixed splits\' validation subjects '
-               '(dDTF-GL+, [feature-tuning](../feature-tuning)), on the cached feature files; `code/protocols.py` protocols `loso` / `kfold`',
+               '(dDTF-GL+, [feature-tuning](../feature-tuning)), on the cached feature files; `code/protocols.py` protocols `loso` / `kfold`; '
+               'and the dDTF-GL chain on the [feature search](../feature-search)\'s blocks: its shared set (one configuration for every dataset) '
+               'and its per-dataset sets (blocks and chain chosen per dataset; none on SEED-V and STEW 3 levels), whose runs are in that '
+               'experiment\'s `logs/<target>/cv` (`code/fs_cv.py --protocol kfold|loso`)',
 }
-FINDING = {
+FINDING = {      # ranks among 11 models (12 on Sleep-EDF-78), with the feature search's two dDTF-GL settings (2026-12-03)
     'eegnet': "Under subject K-fold EEGNet is third on BCI-IV-2a (level with the best, EEG Conformer, p = 0.16) and third on SEED-V (near "
               "chance), and last on both STEW tasks and next to last on Sleep-EDF-78. Its first place on BCI-IV-2a under CBraMod's fixed "
               "5 / 2 / 2 split belonged to that split's two test subjects: over three folds EEG Conformer, ATCNet and EEGNet are level.",
     'eeg-conformer': 'Under subject K-fold EEG Conformer is first on BCI-IV-2a (0.550; ATCNet and EEGNet level, p ≥ 0.16), and in the '
-                     'lower half everywhere else: last on Mumtaz2016, sixth to eighth on PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, '
+                     'lower half everywhere else: last on Mumtaz2016, eighth to tenth on PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, '
                      'SEED and both STEW tasks.',
-    'atcnet': 'Under subject K-fold ATCNet is second on BCI-IV-2a, PhysioNet-MI and MentalArithmetic (level with the best on the first and '
-              'last, p ≥ 0.43; below CBraMod on PhysioNet-MI, p = 0.002), fourth on Sleep-EDF-78 (κ 0.741, level with the first, p = '
-              '0.28), sixth on Mumtaz2016, sixth to seventh on STEW and last on SEED.',
+    'atcnet': 'Under subject K-fold ATCNet is second on BCI-IV-2a and PhysioNet-MI (level with the best on BCI-IV-2a, p = 0.43; below '
+              'CBraMod on PhysioNet-MI, p = 0.002), third on MentalArithmetic (level with the best, p = 0.64), fourth on Sleep-EDF-78 '
+              '(κ 0.741, level with the first, p = 0.28), eighth on Mumtaz2016, sixth to ninth on STEW and last on SEED.',
     'deepsleepnet': 'Under subject K-fold braindecode\'s DeepSleepNet is second on Sleep-EDF-78, its own task (κ 0.747, level with '
-                    'L-SeqSleepNet\'s 0.750, p = 0.38). Off-label it is fourth on both motor-imagery datasets and in the lower half on the others.',
-    'dgcnn': 'Under subject K-fold DGCNN loses the lead it had on Mumtaz2016 under CBraMod\'s fixed split (0.962 there): 0.855, third, '
-             'level with dDTF-GL (p = 0.64); every model drops there, so that split\'s 11 test subjects were easy. It is fourth on '
-             'MentalArithmetic, SEED and both STEW tasks, sixth of ten on Sleep-EDF-78 and seventh on both motor-imagery datasets.',
-    'labram': 'Under subject K-fold LaBraM-Base is the steadiest model: first on MentalArithmetic and STEW\'s 3 levels, second on '
-              'SEED and STEW rest vs. task, third on PhysioNet-MI and Sleep-EDF-78 (each level with the best except PhysioNet-MI); '
-              'fifth on BCI-IV-2a and seventh on Mumtaz2016.',
+                    'L-SeqSleepNet\'s 0.750, p = 0.38). Off-label it is fourth on BCI-IV-2a, sixth on PhysioNet-MI and mostly in the '
+                    'lower half on the others.',
+    'dgcnn': 'Under subject K-fold DGCNN loses the lead it had on Mumtaz2016 under CBraMod\'s fixed split (0.962 there): 0.855, fifth, '
+             'level with dDTF-GL (p = 0.64); every model drops there, so that split\'s 11 test subjects were easy. It is the best network '
+             'without pre-training on SEED and both STEW tasks, sixth on MentalArithmetic, seventh of twelve on Sleep-EDF-78 and ninth on '
+             'both motor-imagery datasets.',
+    'labram': 'Under subject K-fold LaBraM-Base is the steadiest network: first on MentalArithmetic and STEW\'s 3 levels, third on '
+              'Sleep-EDF-78 and STEW rest vs. task, fourth on SEED and SEED-V, fifth on PhysioNet-MI; seventh on BCI-IV-2a and ninth on '
+              'Mumtaz2016.',
     'cbramod': 'Under subject K-fold CBraMod is first on PhysioNet-MI (0.613, above ATCNet, p = 0.002), second on STEW\'s 3 levels, '
-               'third on SEED and STEW rest vs. task and fifth on Sleep-EDF-78 (level with the first, p = 0.08); last on '
-               'MentalArithmetic and on SEED-V (near chance).',
+               'fifth on Sleep-EDF-78 (level with the first, p = 0.08), SEED and STEW rest vs. task; last on MentalArithmetic and on '
+               'SEED-V (near chance).',
     'l-seqsleepnet': 'Under subject K-fold L-SeqSleepNet is first on Sleep-EDF-78 (κ 0.750), level with braindecode\'s DeepSleepNet, '
-                     'LaBraM-Base, ATCNet and CBraMod (p ≥ 0.08); its Sleep-EDF-78 LOSO runs are queued on mcl-server. Off-label on STEW (30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 '
-                     'levels, against 0.767 and 0.541 under its 7 folds.',
-    'ddtf-gl': 'Under subject K-fold dDTF-GL+ is first on STEW rest vs. task (0.819, level with LaBraM-Base, p = 0.86), SEED (0.541, level '
-               'with LaBraM-Base, p = 0.52) and SEED-V (0.287, every model near chance); second on Mumtaz2016 and third on '
-               'MentalArithmetic and STEW\'s 3 levels, level with the best on each (p ≥ 0.36); seventh of ten on Sleep-EDF-78; eighth on both '
-               'motor-imagery datasets. dDTF-GL itself is first on Mumtaz2016 (0.871) and last on motor imagery and Sleep-EDF-78. '
-               'Neither score depends much on the protocol (K-fold, LOSO and the fixed splits within ±0.05, except Mumtaz2016, where '
-               'every model is lower across folds than on the fixed split).',
+                     'LaBraM-Base, ATCNet and CBraMod (p ≥ 0.08); its Sleep-EDF-78 LOSO runs are queued on mcl-server. Off-label on STEW '
+                     '(30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 levels, against 0.767 '
+                     'and 0.541 under its 7 folds.',
+    'ddtf-gl': 'Under subject K-fold a dDTF-GL variant is first or level with the first on six of nine settings. The feature search\'s '
+               'per-dataset sets are first on STEW rest vs. task (0.874, above dDTF-GL+ and LaBraM-Base, p < 0.001) and SEED (0.551, '
+               'level with the shared set, p = 0.76); the shared set is second on MentalArithmetic (0.663, level with LaBraM-Base, p = '
+               '0.98); dDTF-GL is first on Mumtaz2016 (0.871, the other three variants level); dDTF-GL+ is first on SEED-V (near chance) '
+               'and level with the first on STEW\'s 3 levels. On motor imagery dDTF-GL and dDTF-GL+ are last and the feature search\'s '
+               'settings in the middle (BCI-IV-2a 0.50, PhysioNet-MI 0.60), below the best network (p ≤ 0.008); on Sleep-EDF-78 the best '
+               'variant (the per-dataset set, κ 0.701) is sixth of twelve. dDTF-GL\'s and dDTF-GL+\'s scores barely depend on the '
+               'protocol (K-fold, LOSO and the fixed splits within ±0.06, except Mumtaz2016, where every model is lower across folds '
+               'than on the fixed split); the feature search\'s LOSO runs are in progress.',
 }
 
 
@@ -155,7 +164,8 @@ def main():
                   '```bash',
                   '# recompute every number of every model (numpy, scipy, scikit-learn; no data, no GPU)',
                   'python tools/folds/link_stew_kfold.py /tmp/stewk          # STEW\'s K-fold runs live in the earlier STEW experiments',
-                  'python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk',
+                  'python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk \\',
+                  '    methods/ddtf-gl/experiments/feature-search/logs/*/cv      # the feature search\'s shared and per-dataset sets',
                   'python tools/folds/summary_tables.py /tmp/folds',
                   '# re-run (GPU servers, data under $EEG_DATA_ROOT): queue a model on a dataset\'s folds',
                   'python tools/folds/add_jobs.py <dataset> kfold <model> --tier 1 --seeds 0 1 2 && python tools/run_queue.py 0 1 2 3',

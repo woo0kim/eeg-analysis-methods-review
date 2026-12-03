@@ -10,7 +10,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 
 | Dataset | Metric | K-fold: score ± SD (rank / n) | vs. best | LOSO (rank / n) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| Sleep-EDF-78 | kappa | 0.7502 (1 / 10) | best | – | 0.7725 |
+| Sleep-EDF-78 | kappa | 0.7502 (1 / 12) | best | – | 0.7725 |
 | STEW 2-class | accuracy | – | – | 0.8042 | – |
 | STEW 3-level | accuracy | – | – | 0.5400 | – |
 
@@ -29,7 +29,8 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 ```bash
 # recompute every number of every model (numpy, scipy, scikit-learn; no data, no GPU)
 python tools/folds/link_stew_kfold.py /tmp/stewk          # STEW's K-fold runs live in the earlier STEW experiments
-python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk
+python tools/folds/collect.py --out /tmp/folds methods/*/experiments/subject-cv/logs/runs /tmp/stewk \
+    methods/ddtf-gl/experiments/feature-search/logs/*/cv      # the feature search's shared and per-dataset sets
 python tools/folds/summary_tables.py /tmp/folds
 # re-run (GPU servers, data under $EEG_DATA_ROOT): queue a model on a dataset's folds
 python methods/l-seqsleepnet/experiments/subject-cv/code/add_jobs.py sleepedf kfold   # then code/export.py

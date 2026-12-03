@@ -20,7 +20,7 @@ replacements, pinned so that every model, network or not, is trained, selected a
 | `summary_tables.py` | the K-fold / LOSO tables, written into SUMMARY.md's `<!-- folds:NAME -->` blocks |
 | `write_method_docs.py` | each method's `subject-cv` README, `results/results.json` and `summary.csv` |
 | `compare.py` | quick per-dataset tables of one or more collect outputs |
-| `report/` | figures, report and deck of the 2026-11-29 weekly report (`make_figs.py`, `make_report.py`, `make_deck.py`) |
+| `report/` | figures (`make_figs.py`), the 2026-11-29 report and deck (`make_report.py`, `make_deck.py`) and the 2026-12-03 ones (`make_report_1203.py`, `make_deck_1203.py`) |
 
 ## The folds
 
@@ -80,7 +80,10 @@ python repo/tools/folds/collect.py --out collect/n1 runs          # collect/n2 o
 # here: fetch collect/n1/runs and each raw run's small text files (log.txt, stdout.txt, metrics.json, fold.json, host.txt), then
 python tools/folds/export_runs.py <fetched collect/n1> <fetched raw runs>
 python tools/folds/link_stew_kfold.py /tmp/stewk
-python tools/folds/collect.py --out tools/folds/results methods/*/experiments/subject-cv/logs/runs /tmp/stewk
+# the feature search's dDTF-GL settings run in ~/gl-feature-search/runs/<target>/cv on mcl-server (fs_cv.py --protocol kfold|loso):
+# copy those run directories to methods/ddtf-gl/experiments/feature-search/logs/<target>/cv first
+python tools/folds/collect.py --out tools/folds/results methods/*/experiments/subject-cv/logs/runs /tmp/stewk \
+    methods/ddtf-gl/experiments/feature-search/logs/*/cv
 python tools/folds/summary_tables.py tools/folds/results --write SUMMARY.md
 python tools/folds/write_method_docs.py tools/folds/results
 python tools/build_results_index.py
@@ -89,6 +92,7 @@ python tools/folds/report/make_figs.py . <figs>
 python tools/folds/report/make_report.py . <figs> docs/reports/subject-cv/<date>_subject-cv_weekly-report.docx
 python tools/folds/report/make_deck.py . <figs> docs/reports/subject-cv/2026-11-29_subject-cv_weekly-slides.pptx \
     docs/reports/subject-cv/<date>_subject-cv_weekly-slides.pptx
+# the 2026-12-03 report and deck (with the feature search's settings): make_report_1203.py, make_deck_1203.py (same arguments)
 ```
 
 The prose of SUMMARY.md Section 2, the report and the deck states numbers that the scripts do not check: re-read it against the new
