@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold CBraMod is first on PhysioNet-MI (0.613, above ATCNet, p = 0.002), second on STEW's 3 levels and third on Sleep-EDF-78, SEED and STEW rest vs. task; last on MentalArithmetic and on SEED-V (near chance).
+**Answer.** Under subject K-fold CBraMod is first on PhysioNet-MI (0.613, above ATCNet, p = 0.002), second on STEW's 3 levels, third on SEED and STEW rest vs. task and fifth on Sleep-EDF-78 (level with the first, p = 0.08); last on MentalArithmetic and on SEED-V (near chance).
 
 ## Results
 
@@ -14,7 +14,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.6125 ± 0.0017 (1 / 9) | best | 0.6256 (1 / 9) | 0.6265 |
 | Mumtaz2016 | balanced acc | 0.8435 ± 0.0230 (4 / 9) | p = 0.121 | 0.8902 (1 / 9) | 0.8933 |
 | MentalArithmetic | balanced acc | 0.5984 ± 0.0429 (9 / 9) | p = 0.026 | 0.6602 (3 / 9) | 0.5889 |
-| Sleep-EDF-78 | kappa | 0.7312 (3 / 8) | p = 0.064 | running (38/78) | 0.7676 |
+| Sleep-EDF-78 | kappa | 0.7312 (5 / 10) | p = 0.084 | 0.7342 (2 / 4) | 0.7676 |
 | SEED | balanced acc | 0.5264 ± 0.0094 (3 / 9) | p = 0.083 | 0.5305 (4 / 8) | 0.5442 |
 | SEED-V | balanced acc | 0.2587 ± 0.0080 (9 / 9) | p < 0.001 | 0.2469 (8 / 8) | 0.2223 |
 | STEW 2-class | accuracy | 0.7998 ± 0.0095 (3 / 9) | p = 0.144 | 0.8017 (4 / 9) | 0.7998 |

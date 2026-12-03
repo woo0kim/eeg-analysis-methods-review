@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold braindecode's DeepSleepNet is first on Sleep-EDF-78, its own task (κ 0.747, level with LaBraM-Base, p = 0.63). Off-label it is fourth on both motor-imagery datasets and in the lower half on the others.
+**Answer.** Under subject K-fold braindecode's DeepSleepNet is second on Sleep-EDF-78, its own task (κ 0.747, level with L-SeqSleepNet's 0.750, p = 0.38). Off-label it is fourth on both motor-imagery datasets and in the lower half on the others.
 
 ## Results
 
@@ -14,7 +14,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.5905 ± 0.0054 (4 / 9) | p < 0.001 | 0.6033 (4 / 9) | 0.5877 |
 | Mumtaz2016 | balanced acc | 0.7934 ± 0.0102 (8 / 9) | p = 0.015 | 0.8474 (7 / 9) | 0.8391 |
 | MentalArithmetic | balanced acc | 0.6043 ± 0.0213 (8 / 9) | p < 0.001 | 0.6289 (6 / 9) | 0.5917 |
-| Sleep-EDF-78 | kappa | 0.7465 (1 / 8) | best | – | 0.7625 |
+| Sleep-EDF-78 | kappa | 0.7465 (2 / 10) | p = 0.375 | – | 0.7625 |
 | SEED | balanced acc | 0.5187 ± 0.0031 (6 / 9) | p < 0.001 | 0.5039 (8 / 8) | 0.5034 |
 | SEED-V | balanced acc | 0.2631 ± 0.0055 (8 / 9) | p = 0.002 | 0.2644 (5 / 8) | 0.2421 |
 | STEW 2-class | accuracy | 0.7168 ± 0.0100 (8 / 9) | p < 0.001 | 0.7517 (7 / 9) | 0.7168 |

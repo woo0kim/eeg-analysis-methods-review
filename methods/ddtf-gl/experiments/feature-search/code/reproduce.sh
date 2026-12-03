@@ -5,7 +5,8 @@
 #   code/reproduce.sh collect   every result in results/ recomputed from logs/ and the pipeline experiments' committed dDTF-GL /
 #                               dDTF-GL+ runs (numpy, scipy, scikit-learn; no data): results_rerun/, compared with results/; then the
 #                               rank grids (results/ranking*.{json,txt}, from tools/compare_*.py) and the figures of the 2026-11-29
-#                               and 2026-11-30 reports (results/figures/, matplotlib)
+#                               and 2026-11-30 reports (results/figures/, matplotlib); then the subject K-fold ranking of the new settings
+#                               with every model's exported subject-cv runs (results/cv.{json,txt}; tools/folds/collect.py, summary_tables.py)
 #   code/reproduce.sh report    the 2026-11-29 report and deck (built on the 2026-11-20 review-paper ones) and the 2026-11-30 report
 #                               and deck (built on the 2026-11-29 ones) from results/ (python-docx, python-pptx); written to
 #                               results_rerun/ to compare with docs/reports/ddtf-gl
@@ -21,7 +22,8 @@ case "$1" in
     "$PY" "$C/fs_collect.py" "$EXP/results_rerun"
     diff "$EXP/results_rerun/results.txt" "$EXP/results/results.txt" && echo "results.txt reproduced"
     "$PY" "$C/fs_rank.py" > /dev/null && "$PY" "$C/fs_rank.py" --perds > /dev/null && echo "results/ranking*.json, ranking*.txt written"
-    "$PY" "$C/fs_figs.py" ;;
+    "$PY" "$C/fs_figs.py"
+    "$PY" "$C/fs_cv_report.py" > /dev/null && echo "results/cv.json, cv.txt written" ;;
   report)
     T=$EXP/../../../../docs/reports/review-paper/2026-11-20_review-paper_weekly; mkdir -p "$EXP/results_rerun"
     "$PY" "$C/report/make_report.py" "$T-report.docx" "$EXP/results_rerun/2026-11-29_ddtf-gl_weekly-report.docx"
@@ -53,6 +55,8 @@ case "$1" in
     # 5. the per-dataset search (2026-11-30): each target's own greedy over its blocks, dDTF-GL+'s chain stages, final runs of both;
     #    the server is shared, so 4 runs at a time + 1 for SEED, each started only when its memory estimate + 24 GB is free
     FS_MEM_MARGIN_GB=24 "$PY" "$C/fs_perds.py" --workers 4 --seed-workers 1 --threads 3 --min-gain 0.005 --max-steps 6
+    # 6. the shared and per-dataset settings under subject K-fold (2026-12-02): runs/<target>/cv/, the names tools/folds/collect.py reads
+    FS_MEM_MARGIN_GB=24 "$PY" "$C/fs_cv.py" --workers 4 --threads 3
     "$PY" "$C/fs_report.py"
     echo "copy $FS_WORK/runs/* into $EXP/logs/ (without stdout.txt, a copy of log.txt) and $FS_WORK/results/*.json into $EXP/results/;"
     echo "then code/reproduce.sh collect (it also writes sleepedf_common.json)" ;;

@@ -19,7 +19,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from fs_common import BASE, FS_WORK, GL_WORK, TARGETS, available  # noqa: E402
+from fs_common import ALL_TARGETS as TARGETS, BASE, FS_WORK, GL_WORK, available  # noqa: E402   (TARGETS + EXTRA)
 
 sys.path.insert(0, BASE)
 import gl_plus  # noqa: E402

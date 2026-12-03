@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold DGCNN loses the lead it had on Mumtaz2016 under CBraMod's fixed split (0.962 there): 0.855, third, level with dDTF-GL (p = 0.64); every model drops there, so that split's 11 test subjects were easy. It is fourth on MentalArithmetic, Sleep-EDF-78, SEED and both STEW tasks, and seventh on both motor-imagery datasets.
+**Answer.** Under subject K-fold DGCNN loses the lead it had on Mumtaz2016 under CBraMod's fixed split (0.962 there): 0.855, third, level with dDTF-GL (p = 0.64); every model drops there, so that split's 11 test subjects were easy. It is fourth on MentalArithmetic, SEED and both STEW tasks, sixth of ten on Sleep-EDF-78 and seventh on both motor-imagery datasets.
 
 ## Results
 
@@ -14,9 +14,9 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.4738 ± 0.0052 (7 / 9) | p < 0.001 | 0.4814 (7 / 9) | 0.4822 |
 | Mumtaz2016 | balanced acc | 0.8551 ± 0.0055 (3 / 9) | p = 0.639 | 0.8738 (5 / 9) | 0.9619 |
 | MentalArithmetic | balanced acc | 0.6254 ± 0.0205 (4 / 9) | p = 0.026 | 0.6690 (1 / 9) | 0.6236 |
-| Sleep-EDF-78 | kappa | 0.6828 (4 / 8) | p = 0.002 | – | 0.6941 |
+| Sleep-EDF-78 | kappa | 0.6828 (6 / 10) | p = 0.002 | – | 0.6941 |
 | SEED | balanced acc | 0.5232 ± 0.0096 (4 / 9) | p = 0.003 | 0.5323 (3 / 8) | 0.5215 |
-| SEED-V | balanced acc | 0.2638 ± 0.0025 (7 / 9) | p < 0.001 | 0.2664 (4 / 8) | 0.2563 |
+| SEED-V | balanced acc | 0.2638 ± 0.0025 (6 / 9) | p < 0.001 | 0.2664 (4 / 8) | 0.2563 |
 | STEW 2-class | accuracy | 0.7747 ± 0.0073 (4 / 9) | p < 0.001 | 0.8055 (3 / 9) | 0.7747 |
 | STEW 3-level | accuracy | 0.5517 ± 0.0074 (4 / 9) | p = 0.168 | 0.5800 (2 / 9) | 0.5517 |
 

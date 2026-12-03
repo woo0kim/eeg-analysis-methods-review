@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold LaBraM-Base is the steadiest model: first on MentalArithmetic and STEW's 3 levels, second on Sleep-EDF-78, SEED and STEW rest vs. task (each level with the best), third on PhysioNet-MI; fifth on BCI-IV-2a and seventh on Mumtaz2016.
+**Answer.** Under subject K-fold LaBraM-Base is the steadiest model: first on MentalArithmetic and STEW's 3 levels, second on SEED and STEW rest vs. task, third on PhysioNet-MI and Sleep-EDF-78 (each level with the best except PhysioNet-MI); fifth on BCI-IV-2a and seventh on Mumtaz2016.
 
 ## Results
 
@@ -14,7 +14,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.5963 ± 0.0084 (3 / 9) | p < 0.001 | 0.6033 (3 / 9) | 0.6098 |
 | Mumtaz2016 | balanced acc | 0.8227 ± 0.0022 (7 / 9) | p = 0.048 | 0.8652 (6 / 9) | 0.8905 |
 | MentalArithmetic | balanced acc | 0.6654 ± 0.0205 (1 / 9) | best | 0.6541 (5 / 9) | 0.6562 |
-| Sleep-EDF-78 | kappa | 0.7426 (2 / 8) | p = 0.625 | – | 0.7727 |
+| Sleep-EDF-78 | kappa | 0.7426 (3 / 10) | p = 0.322 | 0.7542 (1 / 4) | 0.7727 |
 | SEED | balanced acc | 0.5371 ± 0.0041 (2 / 9) | p = 0.524 | 0.5477 (1 / 8) | 0.5822 |
 | SEED-V | balanced acc | 0.2752 ± 0.0016 (4 / 9) | p = 0.035 | 0.2713 (3 / 8) | 0.2214 |
 | STEW 2-class | accuracy | 0.8179 ± 0.0107 (2 / 9) | p = 0.858 | 0.8270 (2 / 9) | 0.8179 |
@@ -25,7 +25,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 - **Model and recipe:** LaBraM-Base, released code (`run_class_finetuning.py`, unmodified, through `run_labram.py`) and weights, the recipe of [finetune-cbramod-splits](../finetune-cbramod-splits); the epoch is chosen afterwards from its saved predictions, as CBraMod's monitor does (best validation κ, or AUROC on binary tasks). Each dataset's shared pipeline runs unchanged (samples, preprocessing, optimizer, epochs, checkpoint rule, metric code); only the subjects of training, validation and test change.
 - **Folds** (`tools/folds/<dataset>.json`): LOSO tests one subject and validates on 20% of the others; K-fold deals the subjects into K folds (5; BCI-IV-2a 3, Sleep-EDF-78 10; STEW its existing 7, so STEW's K-fold runs are the ones of the earlier STEW experiments) and validates on 20% of the non-test subjects. Mumtaz2016 class-stratified, Sleep-EDF-78 age-stratified.
 - **Selection:** the networks keep the epoch with the best validation κ (AUROC on binary tasks), as on the fixed splits; dDTF-GL has no epochs and only scores its validation part; dDTF-GL+ runs the configuration selected on the fixed splits' validation subjects, some of whom are test subjects in these folds (a mild advantage for it).
-- **Hardware** (`host` of each run): mcl-server: BCI-IV-2a K-fold, BCI-IV-2a LOSO, PhysioNet-MI K-fold, Mumtaz2016 K-fold, Mumtaz2016 LOSO, MentalArithmetic K-fold, MentalArithmetic LOSO, STEW 2-class LOSO, STEW 3-level LOSO; mcl-server2: PhysioNet-MI LOSO, Sleep-EDF-78 K-fold, SEED K-fold, SEED LOSO, SEED-V K-fold, SEED-V LOSO; STEW K-fold: as recorded in the earlier STEW experiments. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; dDTF-GL runs on CPU.
+- **Hardware** (`host` of each run): mcl-server: BCI-IV-2a K-fold, BCI-IV-2a LOSO, PhysioNet-MI K-fold, Mumtaz2016 K-fold, Mumtaz2016 LOSO, MentalArithmetic K-fold, MentalArithmetic LOSO, STEW 2-class LOSO, STEW 3-level LOSO; mcl-server2: PhysioNet-MI LOSO, Sleep-EDF-78 K-fold, Sleep-EDF-78 LOSO, SEED K-fold, SEED LOSO, SEED-V K-fold, SEED-V LOSO; STEW K-fold: as recorded in the earlier STEW experiments. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; dDTF-GL runs on CPU.
 
 ## Files and reproduction
 

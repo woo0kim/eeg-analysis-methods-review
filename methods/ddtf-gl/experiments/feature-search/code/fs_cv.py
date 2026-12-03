@@ -8,10 +8,17 @@ of those subjects are test subjects in these folds, a mild advantage). Folds and
 tools/folds/<dataset>.json, seeds 0-2 (Sleep-EDF-78: seed 0); every run trains on all training windows. STEW's K-fold is its existing
 7 folds, so its runs are the final runs of the fixed-split search (seeds 0-4), copied under the K-fold names.
 
-  python fs_cv.py [--targets T1,T2] [--workers 4] [--threads 3]      (FS_MEM_MARGIN_GB as fs_perds.py)
+  python fs_cv.py [--protocol kfold|loso] [--targets T1,T2] [--workers 4] [--threads 3]      (FS_MEM_MARGIN_GB as fs_perds.py)
 
-Run directories: $FS_RUNS/<target>/cv/<target>__kfold__fold<NNN>__<model>__s<seed>/ (metrics.json, test_preds.npz, log.txt), the names
-and files tools/folds/collect.py reads for dDTF-GL runs.
+--targets SEED-V,STEW-rating3 (fs_common.EXTRA, added 2026-12-03): the shared set only (no per-dataset search ran there); SEED-V
+needs its new feature blocks first (fs_features.py SEED-V --kinds wav,wava,asym,statt). STEW 3-level's K-fold runs on its pinned
+7 folds (protocols.pinned: the existing folds) with seeds 0-4, as every other model's STEW runs.
+
+--protocol loso (added 2026-12-03): the pinned leave-one-subject-out folds of tools/folds, seed 0 as every other model; STEW rest vs.
+task runs its 48 LOSO folds (only its K-fold runs are copies of the fixed-split final runs).
+
+Run directories: $FS_RUNS/<target>/cv/<target>__<kfold|loso>__fold<NNN>__<model>__s<seed>/ (metrics.json, test_preds.npz, log.txt),
+the names and files tools/folds/collect.py reads for dDTF-GL runs.
 """
 import argparse
 import json
@@ -20,7 +27,7 @@ import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from fs_common import BASE, RUNS, TARGETS, load, run, run_dir
+from fs_common import ALL_TARGETS, BASE, RUNS, TARGETS, load, run, run_dir
 
 FOLDS = os.path.normpath(os.path.join(BASE, '../../../tools/folds'))
 MODELS = {'ddtf-gl-shared': lambda t, fin: fin['univ_greedy3'], 'ddtf-gl-pd': lambda t, fin: fin[f'pd_full_{t}']}
@@ -30,11 +37,15 @@ def cv_dir(target, model, fold, seed, proto='kfold'):
     return os.path.join(RUNS, target, 'cv', f'{target}__{proto}__fold{fold:03d}__{model}__s{seed}')
 
 
-def jobs(target, fin):
-    ds = TARGETS[target]['dataset']
-    n = len(json.load(open(os.path.join(FOLDS, f'{ds}.json')))['kfold'])
-    seeds = [0] if ds == 'SleepEDF' else [0, 1, 2]
+def jobs(target, fin, proto='kfold'):
+    ds = ALL_TARGETS[target]['dataset']
+    folds = json.load(open(os.path.join(FOLDS, f'{ds}.json')))[proto]
+    n = len(folds[ALL_TARGETS[target]['task']] if isinstance(folds, dict) else folds)        # STEW: folds per task
+    # seeds as every other model: LOSO 0; K-fold 0-2, Sleep-EDF-78 0, STEW 0-4 (its K-fold folds are its existing 7)
+    seeds = [0] if ds == 'SleepEDF' or proto == 'loso' else list(range(5)) if ds == 'STEW' else [0, 1, 2]
     for model, cfg in MODELS.items():
+        if model == 'ddtf-gl-pd' and f'pd_full_{target}' not in fin:      # no per-dataset search on SEED-V and STEW 3-level
+            continue
         c = cfg(target, fin)
         for s in seeds:
             for k in range(n):
@@ -57,32 +68,34 @@ def stew(fin):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--protocol', default='kfold', choices=['kfold', 'loso'])
     ap.add_argument('--targets', default='')
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--threads', type=int, default=3)
     a = ap.parse_args()
+    p = a.protocol
     fin = load('finals.json')
     targets = a.targets.split(',') if a.targets else list(TARGETS)
-    if 'STEW-rest' in targets:
+    if 'STEW-rest' in targets and p == 'kfold':
         stew(fin)
         targets.remove('STEW-rest')
     heavy = ['SleepEDF', 'SEED', 'PhysioNet-MI']
-    todo = sorted((j for t in targets for j in jobs(t, fin)), key=lambda j: heavy.index(j[0]) if j[0] in heavy else 9)
-    todo = [j for j in todo if not os.path.exists(os.path.join(cv_dir(j[0], j[6], j[4], j[5]), 'metrics.json'))]
-    print(f'{len(todo)} K-fold runs to do', flush=True)
+    todo = sorted((j for t in targets for j in jobs(t, fin, p)), key=lambda j: heavy.index(j[0]) if j[0] in heavy else 9)
+    todo = [j for j in todo if not os.path.exists(os.path.join(cv_dir(j[0], j[6], j[4], j[5], p), 'metrics.json'))]
+    print(f'{len(todo)} {p} runs to do', flush=True)
     lock = threading.Lock()
     done = [0]
 
     def one(j):
         target, feat, chain, norm, k, s, model = j
-        run(target, feat, chain, norm, k, s, a.threads, final=True, protocol='kfold', out=cv_dir(target, model, k, s))
+        run(target, feat, chain, norm, k, s, a.threads, final=True, protocol=p, out=cv_dir(target, model, k, s, p))
         with lock:
             done[0] += 1
             print(f'{done[0]}/{len(todo)} {target} {model} fold {k} seed {s}', flush=True)
 
     with ThreadPoolExecutor(a.workers) as pool:
         list(pool.map(one, todo))
-    print('all K-fold runs done', flush=True)
+    print(f'all {p} runs done', flush=True)
 
 
 if __name__ == '__main__':

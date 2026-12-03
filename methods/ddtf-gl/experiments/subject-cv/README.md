@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold dDTF-GL+ is first on STEW rest vs. task (0.819, level with LaBraM-Base, p = 0.86), SEED (0.541, level with LaBraM-Base, p = 0.52) and SEED-V (0.287, every model near chance); second on Mumtaz2016 and third on MentalArithmetic and STEW's 3 levels, level with the best on each (p ≥ 0.36); fifth on Sleep-EDF-78; eighth on both motor-imagery datasets. dDTF-GL itself is first on Mumtaz2016 (0.871) and last on motor imagery and Sleep-EDF-78. Neither score depends much on the protocol (K-fold, LOSO and the fixed splits within ±0.05, except Mumtaz2016, where every model is lower across folds than on the fixed split).
+**Answer.** Under subject K-fold dDTF-GL+ is first on STEW rest vs. task (0.819, level with LaBraM-Base, p = 0.86), SEED (0.541, level with LaBraM-Base, p = 0.52) and SEED-V (0.287, every model near chance); second on Mumtaz2016 and third on MentalArithmetic and STEW's 3 levels, level with the best on each (p ≥ 0.36); seventh of ten on Sleep-EDF-78; eighth on both motor-imagery datasets. dDTF-GL itself is first on Mumtaz2016 (0.871) and last on motor imagery and Sleep-EDF-78. Neither score depends much on the protocol (K-fold, LOSO and the fixed splits within ±0.05, except Mumtaz2016, where every model is lower across folds than on the fixed split).
 
 ## Results
 
@@ -16,7 +16,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.3310 ± 0.0029 (9 / 9) | p < 0.001 | 0.3358 (9 / 9) | 0.3274 |
 | Mumtaz2016 | balanced acc | 0.8713 ± 0.0010 (1 / 9) | best | 0.8758 (4 / 9) | 0.9192 |
 | MentalArithmetic | balanced acc | 0.6169 ± 0.0089 (5 / 9) | p = 0.008 | 0.6238 (7 / 9) | 0.5833 |
-| Sleep-EDF-78 | kappa | 0.5406 (8 / 8) | p = 0.002 | 0.5420 (2 / 2) | 0.5595 |
+| Sleep-EDF-78 | kappa | 0.5406 (10 / 10) | p = 0.002 | 0.5420 (4 / 4) | 0.5595 |
 | SEED | balanced acc | 0.5190 ± 0.0006 (5 / 9) | p < 0.001 | 0.5149 (6 / 8) | 0.5237 |
 | SEED-V | balanced acc | 0.2779 ± 0.0000 (2 / 9) | p = 0.030 | 0.2777 (2 / 8) | 0.2315 |
 | STEW 2-class | accuracy | 0.7398 ± 0.0043 (5 / 9) | p < 0.001 | 0.7536 (6 / 9) | 0.7398 |
@@ -30,7 +30,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.4595 ± 0.0013 (8 / 9) | p < 0.001 | 0.4628 (8 / 9) | 0.4904 |
 | Mumtaz2016 | balanced acc | 0.8686 ± 0.0018 (2 / 9) | p = 0.359 | 0.8764 (3 / 9) | 0.9213 |
 | MentalArithmetic | balanced acc | 0.6506 ± 0.0023 (3 / 9) | p = 0.470 | 0.6690 (2 / 9) | 0.7097 |
-| Sleep-EDF-78 | kappa | 0.6757 (5 / 8) | p = 0.002 | 0.6801 (1 / 2) | 0.7207 |
+| Sleep-EDF-78 | kappa | 0.6757 (7 / 10) | p = 0.002 | 0.6801 (3 / 4) | 0.7207 |
 | SEED | balanced acc | 0.5409 ± 0.0012 (1 / 9) | best | 0.5385 (2 / 8) | 0.5473 |
 | SEED-V | balanced acc | 0.2866 ± 0.0019 (1 / 9) | best | 0.2834 (1 / 8) | 0.2578 |
 | STEW 2-class | accuracy | 0.8191 ± 0.0024 (1 / 9) | best | 0.8461 (1 / 9) | 0.8191 |

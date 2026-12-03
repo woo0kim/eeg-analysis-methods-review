@@ -178,14 +178,18 @@ para(T_TASK, 'Subject K-fold for every model on every dataset, the protocol from
      'validated on 20% of the non-test subjects, seeds 0–2, each through its dataset\'s unchanged pipeline; '
      f'{N_NET:,} network runs and 1,026 dDTF-GL runs so far (tools/folds).')
 para(T_TASK, 'Leave one subject out alongside. ',
-     'Complete on BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic and STEW for every model, and on SEED and SEED-V for every model '
-     'but ATCNet; Sleep-EDF-78 (every network) and ATCNet on SEED / SEED-V take about two more weeks.')
+     'Complete on BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic and STEW for every model, on SEED and SEED-V for every model '
+     'but ATCNet, and on Sleep-EDF-78 for LaBraM-Base, CBraMod and both dDTF-GL versions; the other networks on Sleep-EDF-78 and ATCNet on '
+     'SEED / SEED-V are still running.')
 para(T_TASK, 'Each method in its paper\'s own protocol. ',
      'EEGNet\'s was the one never run: reproduced now on BCI-IV-2a, across subjects (0.394 vs. about 0.40) and within subjects (0.683 vs. '
      'about 0.68 once the four blocks are cut from both sessions). The other methods\' paper protocols were reproduced in earlier weeks '
      '(Table 4).')
+para(T_TASK, 'Revised on 12/2 and 12/3. ', 'Updated after the meeting with the runs that finished since: ATCNet and L-SeqSleepNet on '
+     'Sleep-EDF-78 under K-fold (L-SeqSleepNet is now first there, level with four others), LaBraM-Base\'s and CBraMod\'s Sleep-EDF-78 '
+     'LOSO, and ATCNet\'s seeds 1–2 on SEED / SEED-V, which complete K-fold for every model on every dataset.')
 para(T_TASK, 'Docs. ', 'SUMMARY.md, README.md, RESULTS.md and every method README now lead with subject K-fold; the fixed-split results '
-     'stay next to it. Every run is committed (methods/<method>/experiments/subject-cv) and every table is regenerated from the runs.')
+     'stay next to it. The predictions and logs of every run are in methods/<method>/experiments/subject-cv and every table is regenerated from the runs.')
 
 # ---------------- II. feedback ----------------
 section('II. Feedback and Interaction')
@@ -215,8 +219,7 @@ para(T_SUB, 'Every model under subject K-fold')
 lead('The ranking.', 'Figure A shows every model\'s rank and score on every setting; Table 2 the first two and dDTF-GL\'s two versions.')
 figure(os.path.join(FIGS, 'fig_ranks.png'), 6.4)
 caption('Figure A. Rank under subject K-fold (1 = best of n, darkest) and score of every model on every setting. bd: braindecode\'s '
-        'implementation. ATCNet\'s Sleep-EDF-78 folds are still running (and its seeds 1–2 on SEED and SEED-V: its SEED / SEED-V cells '
-        'are seed 0).')
+        'implementation. L-SeqSleepNet runs on Sleep-EDF-78 only.')
 rows = []
 for ds in DATASETS:
     rk = ranked(ds, 'kfold', t.res)
@@ -233,7 +236,8 @@ lead('The input decides more than the task a model was built for.', f'The spectr
      f'and DGCNN take the top three on Mumtaz2016 ({kf("Mumtaz2016", "ddtf-gl")}, {kf("Mumtaz2016", "ddtf-gl-plus")}, '
      f'{kf("Mumtaz2016", "dgcnn")}), and dDTF-GL+ is first on STEW 2-class ({kf("STEW-rest", "ddtf-gl-plus")}) and SEED '
      f'({kf("SEED", "ddtf-gl-plus")}), level with LaBraM-Base on both. On motor imagery the same models are last, 0.08–0.28 below the '
-     'networks. On Sleep-EDF-78 the raw-input sequence encoders lead (braindecode\'s DeepSleepNet, LaBraM-Base, CBraMod).')
+     'networks. On Sleep-EDF-78 five models are level at the top (L-SeqSleepNet κ 0.750, braindecode\'s DeepSleepNet, LaBraM-Base, ATCNet, '
+     'CBraMod; p ≥ 0.08), and dDTF-GL+, which classifies each 30-s epoch alone, is seventh of ten, 0.07 below.')
 lead('Pre-training buys consistency.', 'LaBraM-Base is in the top three on six of nine settings (first on MentalArithmetic and STEW '
      '3-level); CBraMod is first on PhysioNet-MI but last on MentalArithmetic; neither leads BCI-IV-2a (fifth and sixth, p = 0.004 against EEG '
      'Conformer) or Mumtaz2016.')
@@ -298,10 +302,10 @@ put(copy.deepcopy(T_TBL_P_AFTER))
 
 # ---------------- IV. plan ----------------
 section('IV. Plan for next week')
-para(T_PLAN, 'Fill the last K-fold cells (ATCNet and L-SeqSleepNet on Sleep-EDF-78 by 12/1; ATCNet\'s seeds 1–2 on SEED / SEED-V by '
-     'about 12/3) and regenerate the tables (tools/folds/summary_tables.py).')
-para(T_PLAN, 'Let LOSO finish and report it next to K-fold: Sleep-EDF-78 for the other networks by about 12/5, ATCNet on SEED / SEED-V and '
-     'Sleep-EDF-78 by about 12/20 (78 folds of about 33 GPU-hours each; part of it can move to mcl-server2 once its queue empties).')
+para(T_PLAN, 'Move ATCNet\'s Sleep-EDF-78 LOSO to USC CARC (submitted 12/2: 78 folds as a Slurm job array, about 15 h each; expected '
+     'about 12/4) and regenerate the tables (tools/folds/summary_tables.py).')
+para(T_PLAN, 'Let LOSO finish and report it next to K-fold: Sleep-EDF-78 for the other networks and ATCNet on SEED / SEED-V by '
+     'about 12/6; L-SeqSleepNet on Sleep-EDF-78 after that (mcl-server).')
 para(T_PLAN, 'dDTF-GL+: tune inside each K-fold fold, so its configuration never sees a test subject.')
 para(T_PLAN, 'Rewrite the review paper\'s results on subject K-fold.')
 

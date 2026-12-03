@@ -22,22 +22,23 @@ t = Tables(os.path.join(REPO, 'tools/folds/results'))
 fixed = json.load(open(os.path.join(REPO, 'tools/folds/fixed_split.json')))['scores']
 INK, MUTED, GRID, SURF = '#0b0b0b', '#52514e', '#e4e3df', '#ffffff'
 BLUE, ORANGE, GREY = '#2a78d6', '#eb6834', '#b9b8b2'
-RAMP = ['#0d366b', '#184f95', '#256abf', '#3987e5', '#6da7ec', '#9ec5f4', '#b7d3f6', '#cde2fb', '#e6effa']   # rank 1 .. 9
+RAMP = ['#0d366b', '#184f95', '#256abf', '#3987e5', '#6da7ec', '#9ec5f4', '#b7d3f6', '#cde2fb', '#e6effa', '#f1f6fd']   # rank 1 .. 10
 plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 9, 'axes.edgecolor': GRID, 'axes.labelcolor': MUTED,
                      'xtick.color': MUTED, 'ytick.color': MUTED, 'figure.facecolor': SURF, 'axes.facecolor': SURF})
 
 # ---- Figure A: rank grid ----
-models = [m for m in MODELS if m != 'lseqsleepnet']
-fig, ax = plt.subplots(figsize=(10, 4.6), dpi=200)
+models = list(MODELS)
+fig, ax = plt.subplots(figsize=(10, 5.0), dpi=200)
 for i, m in enumerate(models):
     for j, ds in enumerate(DATASETS):
         rk = t.rank.get((ds, 'kfold', m))
         r = t.res.get((ds, 'kfold', m))
         if rk is None:
             ax.add_patch(plt.Rectangle((j, i), 0.96, 0.92, color='#f3f2ef'))
-            ax.text(j + 0.48, i + 0.46, 'running', ha='center', va='center', fontsize=7, color=MUTED)
+            na = m == 'lseqsleepnet' and ds != 'SleepEDF'
+            ax.text(j + 0.48, i + 0.46, 'n.a.' if na else 'running', ha='center', va='center', fontsize=7, color=MUTED)
             continue
-        c = RAMP[min(rk[0], 9) - 1]
+        c = RAMP[min(rk[0], len(RAMP)) - 1]
         ax.add_patch(plt.Rectangle((j, i), 0.96, 0.92, color=c))
         ink = '#ffffff' if rk[0] <= 4 else INK
         ax.text(j + 0.48, i + 0.32, f'{rk[0]} / {rk[1]}', ha='center', va='center', fontsize=8.5, color=ink, fontweight='bold')
@@ -55,8 +56,9 @@ ax.tick_params(length=0)
 for s in ax.spines.values():
     s.set_visible(False)
 fig.text(0.01, 0.01, 'Rank among the models on the same folds (1 = best, darkest) and the K-fold score: balanced accuracy, '
-         'Sleep-EDF-78 κ, STEW accuracy. SEED-V is near chance for every model.', fontsize=7.5, color=MUTED)
-fig.tight_layout(rect=(0, 0.04, 1, 1))
+         'Sleep-EDF-78 κ, STEW accuracy.\nL-SeqSleepNet runs on Sleep-EDF-78 only; SEED-V is near chance for every model.',
+         fontsize=7.5, color=MUTED)
+fig.tight_layout(rect=(0, 0.06, 1, 1))
 fig.savefig(os.path.join(OUT, 'fig_ranks.png'), facecolor=SURF)
 plt.close(fig)
 

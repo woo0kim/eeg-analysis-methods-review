@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Its Sleep-EDF-78 10-fold runs (two folds per GPU, about a day per pair) are queued behind ATCNet on mcl-server. Off-label on STEW (30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 levels, against 0.767 and 0.541 under its 7 folds.
+**Answer.** Under subject K-fold L-SeqSleepNet is first on Sleep-EDF-78 (κ 0.750), level with braindecode's DeepSleepNet, LaBraM-Base, ATCNet and CBraMod (p ≥ 0.08); its Sleep-EDF-78 LOSO runs are queued on mcl-server. Off-label on STEW (30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 levels, against 0.767 and 0.541 under its 7 folds.
 
 ## Results
 
@@ -10,6 +10,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 
 | Dataset | Metric | K-fold: score ± SD (rank / n) | vs. best | LOSO (rank / n) | Fixed split, earlier |
 |---|---|---|---|---|---|
+| Sleep-EDF-78 | kappa | 0.7502 (1 / 10) | best | – | 0.7725 |
 | STEW 2-class | accuracy | – | – | 0.8042 | – |
 | STEW 3-level | accuracy | – | – | 0.5400 | – |
 
@@ -18,7 +19,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 - **Model and recipe:** the released TensorFlow 1.15 code with the flags of [sleepedf78-cbramod-split](../sleepedf78-cbramod-split) (Sleep-EDF) and [stew-offlabel](../stew-offlabel) (STEW, off-label); only the file lists change. Each dataset's shared pipeline runs unchanged (samples, preprocessing, optimizer, epochs, checkpoint rule, metric code); only the subjects of training, validation and test change.
 - **Folds** (`tools/folds/<dataset>.json`): LOSO tests one subject and validates on 20% of the others; K-fold deals the subjects into K folds (5; BCI-IV-2a 3, Sleep-EDF-78 10; STEW its existing 7, so STEW's K-fold runs are the ones of the earlier STEW experiments) and validates on 20% of the non-test subjects. Mumtaz2016 class-stratified, Sleep-EDF-78 age-stratified.
 - **Selection:** the networks keep the epoch with the best validation κ (AUROC on binary tasks), as on the fixed splits; dDTF-GL has no epochs and only scores its validation part; dDTF-GL+ runs the configuration selected on the fixed splits' validation subjects, some of whom are test subjects in these folds (a mild advantage for it).
-- **Hardware** (`host` of each run): mcl-server: STEW 2-class LOSO, STEW 3-level LOSO. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; dDTF-GL runs on CPU.
+- **Hardware** (`host` of each run): mcl-server: Sleep-EDF-78 K-fold, STEW 2-class LOSO, STEW 3-level LOSO. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; dDTF-GL runs on CPU.
 
 ## Files and reproduction
 

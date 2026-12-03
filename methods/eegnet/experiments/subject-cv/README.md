@@ -14,7 +14,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.5851 ± 0.0026 (5 / 9) | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
 | Mumtaz2016 | balanced acc | 0.8365 ± 0.0286 (5 / 9) | p = 0.561 | 0.8400 (8 / 9) | 0.8828 |
 | MentalArithmetic | balanced acc | 0.6154 ± 0.0292 (6 / 9) | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
-| Sleep-EDF-78 | kappa | 0.6498 (7 / 8) | p = 0.002 | – | 0.6815 |
+| Sleep-EDF-78 | kappa | 0.6498 (9 / 10) | p = 0.002 | – | 0.6815 |
 | SEED | balanced acc | 0.5126 ± 0.0088 (7 / 9) | p = 0.007 | 0.5117 (7 / 8) | 0.5227 |
 | SEED-V | balanced acc | 0.2755 ± 0.0026 (3 / 9) | p = 0.041 | 0.2606 (7 / 8) | 0.2468 |
 | STEW 2-class | accuracy | 0.6648 ± 0.0061 (9 / 9) | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |

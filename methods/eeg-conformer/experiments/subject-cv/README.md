@@ -14,9 +14,9 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 | PhysioNet-MI | balanced acc | 0.5720 ± 0.0032 (6 / 9) | p < 0.001 | 0.5788 (6 / 9) | 0.5787 |
 | Mumtaz2016 | balanced acc | 0.7484 ± 0.0266 (9 / 9) | p < 0.001 | 0.8143 (9 / 9) | 0.8747 |
 | MentalArithmetic | balanced acc | 0.6075 ± 0.0328 (7 / 9) | p = 0.018 | 0.6123 (8 / 9) | 0.5438 |
-| Sleep-EDF-78 | kappa | 0.6684 (6 / 8) | p = 0.002 | – | 0.6876 |
+| Sleep-EDF-78 | kappa | 0.6684 (8 / 10) | p = 0.002 | running (2/78) | 0.6876 |
 | SEED | balanced acc | 0.5068 ± 0.0082 (8 / 9) | p = 0.005 | 0.5272 (5 / 8) | 0.5378 |
-| SEED-V | balanced acc | 0.2686 ± 0.0039 (6 / 9) | p = 0.005 | 0.2625 (6 / 8) | 0.2366 |
+| SEED-V | balanced acc | 0.2686 ± 0.0039 (5 / 9) | p = 0.005 | 0.2625 (6 / 8) | 0.2366 |
 | STEW 2-class | accuracy | 0.7364 ± 0.0151 (6 / 9) | p < 0.001 | 0.7606 (5 / 9) | 0.7364 |
 | STEW 3-level | accuracy | 0.5118 ± 0.0173 (8 / 9) | p < 0.001 | 0.5247 (7 / 9) | 0.5118 |
 
@@ -25,7 +25,7 @@ Score pooled over the folds of a seed (every sample predicted once by a model th
 - **Model and recipe:** the released model (conformer.py's blocks) as in [cbramod-splits](../cbramod-splits) and the SEED, Sleep-EDF and STEW pipeline experiments. Each dataset's shared pipeline runs unchanged (samples, preprocessing, optimizer, epochs, checkpoint rule, metric code); only the subjects of training, validation and test change.
 - **Folds** (`tools/folds/<dataset>.json`): LOSO tests one subject and validates on 20% of the others; K-fold deals the subjects into K folds (5; BCI-IV-2a 3, Sleep-EDF-78 10; STEW its existing 7, so STEW's K-fold runs are the ones of the earlier STEW experiments) and validates on 20% of the non-test subjects. Mumtaz2016 class-stratified, Sleep-EDF-78 age-stratified.
 - **Selection:** the networks keep the epoch with the best validation κ (AUROC on binary tasks), as on the fixed splits; dDTF-GL has no epochs and only scores its validation part; dDTF-GL+ runs the configuration selected on the fixed splits' validation subjects, some of whom are test subjects in these folds (a mild advantage for it).
-- **Hardware** (`host` of each run): mcl-server: BCI-IV-2a K-fold, BCI-IV-2a LOSO, PhysioNet-MI K-fold, Mumtaz2016 K-fold, Mumtaz2016 LOSO, MentalArithmetic K-fold, MentalArithmetic LOSO, STEW 2-class LOSO, STEW 3-level LOSO; mcl-server2: PhysioNet-MI LOSO, Sleep-EDF-78 K-fold, SEED K-fold, SEED LOSO, SEED-V K-fold, SEED-V LOSO; STEW K-fold: as recorded in the earlier STEW experiments. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; dDTF-GL runs on CPU.
+- **Hardware** (`host` of each run): mcl-server: BCI-IV-2a K-fold, BCI-IV-2a LOSO, PhysioNet-MI K-fold, Mumtaz2016 K-fold, Mumtaz2016 LOSO, MentalArithmetic K-fold, MentalArithmetic LOSO, STEW 2-class LOSO, STEW 3-level LOSO; mcl-server2: PhysioNet-MI LOSO, Sleep-EDF-78 K-fold, Sleep-EDF-78 LOSO, SEED K-fold, SEED LOSO, SEED-V K-fold, SEED-V LOSO; STEW K-fold: as recorded in the earlier STEW experiments. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; dDTF-GL runs on CPU.
 
 ## Files and reproduction
 

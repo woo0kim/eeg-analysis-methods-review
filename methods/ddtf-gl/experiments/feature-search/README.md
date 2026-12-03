@@ -158,6 +158,33 @@ BCI-IV-2a and SEED, fourth on PhysioNet-MI, fifth on Mumtaz2016 and sixth of 14 
   are `ddtf` + `graph`).
 - **Small sets.** One to three blocks per dataset; `wav` is in five of the seven.
 
+## Subject K-fold
+
+(2026-12-02, [code/fs_cv.py](code/fs_cv.py), [fs_cv_report.py](code/fs_cv_report.py).) The repository's protocol since 2026-11-29:
+the shared set (`ddtf-gl-shared`) and the per-dataset blocks with the tuned chain (`ddtf-gl-pd`) on the pinned K-fold folds of
+[tools/folds](../../../../tools/folds), with every other model's seeds (0–2; Sleep-EDF-78 seed 0; STEW seeds 0–4, whose K-fold folds are
+its existing 7, so its runs are the final runs above under K-fold names). Both configurations were chosen on the fixed splits'
+validation subjects and are reused, as dDTF-GL+'s is in [subject-cv](../subject-cv); some of those subjects are test subjects here (a
+mild advantage). 158 new runs and the 70 STEW runs, in `logs/<target>/cv/`; ranked with every model's exported subject-cv runs by the
+repository's `tools/folds/collect.py` and `summary_tables.py` (`results/cv.txt`): score pooled over the folds of a seed, mean over
+seeds, Wilcoxon p against the best over the (seed, fold) runs.
+
+| Dataset (metric) | Per dataset: score (rank / n) | Shared set (rank / n) | Best model (score) | dDTF-GL+ (rank) |
+|---|---|---|---|---|
+| BCI-IV-2a (balanced acc.) | 0.5011 (5 / 11), p = 0.008 | 0.4996 (6 / 11) | EEG Conformer 0.5502 | 0.3567 (10) |
+| PhysioNet-MI (balanced acc.) | 0.5992 (3 / 11), p < 0.001 | 0.5979 (4 / 11) | CBraMod 0.6125 | 0.4595 (10) |
+| Mumtaz2016 (balanced acc.) | 0.8638 (4 / 11), p = 0.14 | 0.8670 (3 / 11), p = 0.52 | dDTF-GL 0.8713 | 0.8686 (2) |
+| MentalArithmetic (balanced acc.) | 0.6518 (4 / 11), p = 0.72 | **0.6626 (2 / 11)**, p = 0.98 | LaBraM-Base 0.6654 | 0.6506 (5) |
+| STEW rest vs. task (accuracy) | **0.8744 (1 / 11)** | 0.8149 (4 / 11) | per dataset | 0.8191 (2) |
+| Sleep-EDF-78 (κ) | 0.7011 (6 / 12), p = 0.002 | 0.6790 (8 / 12) | L-SeqSleepNet 0.7502 | 0.6757 (9) |
+| SEED (balanced acc.) | **0.5509 (1 / 11)** | 0.5500 (2 / 11), p = 0.76 | per dataset | 0.5409 (3) |
+
+Mean rank over the seven datasets: per dataset 3.43, shared set 4.14, LaBraM-Base 4.57, ATCNet 5.57, CBraMod and dDTF-GL+ 5.86, DGCNN
+6.86, DeepSleepNet 7.14, dDTF-GL and EEGNet 8.00, EEG Conformer 8.14. Against dDTF-GL+ the two settings gain most on motor imagery
+(BCI-IV-2a +0.14, PhysioNet-MI +0.14); both are first or second on SEED; across subjects the shared set is within 0.002 of the
+per-dataset blocks or above them everywhere except STEW (coherence: −0.060) and Sleep-EDF-78 (−0.022). Other models' subject-cv runs are read from the repository's exports as of
+2026-12-02 (the working tree, including exports not yet committed); ATCNet on SEED has fewer seeds.
+
 ## Caveats
 
 - The shared set's chain is fixed. The per-dataset search tunes it on top: there the chain adds at most +0.010, so the shared set's
@@ -189,7 +216,8 @@ code/reproduce.sh train      # the new features, the screen, both searches, the 
 against dDTF-GL and dDTF-GL+), `baselines.json` (dDTF-GL, dDTF-GL+ from the pipeline experiments' committed runs),
 `sleepedf_common.json` (Sleep-EDF-78 κ on the common test epochs), `ranking.json` / `ranking.txt` (the rank grid),
 `perds_<target>.json` (each per-dataset search: every step's candidates, scores and log losses, the chain stages),
-`ranking_perds.json` / `ranking_perds.txt` (the rank grid with the per-dataset rows), `results.txt`, `figures/`; `logs/<target>/{search,final}/<config id>__fold<k>__s<seed>/` (`metrics.json`, `test_preds.npz` with the validation and
+`ranking_perds.json` / `ranking_perds.txt` (the rank grid with the per-dataset rows), `cv.json` / `cv.txt` (the subject K-fold ranking),
+`results.txt`, `figures/`; `logs/<target>/cv/<target>__kfold__fold<NNN>__<model>__s<seed>/` (the K-fold runs, collect.py's names); `logs/<target>/{search,final}/<config id>__fold<k>__s<seed>/` (`metrics.json`, `test_preds.npz` with the validation and
 test predictions, `log.txt`), `logs/stages/` (the feature extraction and search logs; `perds.log` and `perds_first_start.log` for the
 per-dataset search).
 
@@ -206,4 +234,5 @@ Per-dataset search: 2026-11-29 23:24 to 11-30 23:47 (UTC), code identical to `4f
 `tools/folds/subjects.py`, whose subject rule the stacked LDA / SVM projections use). The first start was stopped at 11-30 15:15:
 the shared server had run out of memory (another user's processes held 383 of 503 GB) and its runs had been swapping for 15 hours.
 It restarted with a memory guard (`FS_MEM_MARGIN_GB=24`: a run starts only when its estimate, fs_common.est_gb, plus 24 GB is free;
-4 runs at a time plus 1 for SEED); finished runs were kept.
+4 runs at a time plus 1 for SEED); finished runs were kept. Subject K-fold runs: 2026-12-02 07:20 to 13:35 (UTC), the same code
+plus fs_cv.py, 4 runs at a time with the memory guard.

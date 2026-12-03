@@ -46,24 +46,25 @@ FINDING = {
                      'lower half everywhere else: last on Mumtaz2016, sixth to eighth on PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, '
                      'SEED and both STEW tasks.',
     'atcnet': 'Under subject K-fold ATCNet is second on BCI-IV-2a, PhysioNet-MI and MentalArithmetic (level with the best on the first and '
-              'last, p ≥ 0.43; below CBraMod on PhysioNet-MI, p = 0.002), sixth on Mumtaz2016 and sixth to seventh on STEW. Its runs on '
-              'Sleep-EDF-78 and its seeds 1–2 on SEED and SEED-V are still running (about a day per fold).',
-    'deepsleepnet': 'Under subject K-fold braindecode\'s DeepSleepNet is first on Sleep-EDF-78, its own task (κ 0.747, level with '
-                    'LaBraM-Base, p = 0.63). Off-label it is fourth on both motor-imagery datasets and in the lower half on the others.',
+              'last, p ≥ 0.43; below CBraMod on PhysioNet-MI, p = 0.002), fourth on Sleep-EDF-78 (κ 0.741, level with the first, p = '
+              '0.28), sixth on Mumtaz2016, sixth to seventh on STEW and last on SEED.',
+    'deepsleepnet': 'Under subject K-fold braindecode\'s DeepSleepNet is second on Sleep-EDF-78, its own task (κ 0.747, level with '
+                    'L-SeqSleepNet\'s 0.750, p = 0.38). Off-label it is fourth on both motor-imagery datasets and in the lower half on the others.',
     'dgcnn': 'Under subject K-fold DGCNN loses the lead it had on Mumtaz2016 under CBraMod\'s fixed split (0.962 there): 0.855, third, '
              'level with dDTF-GL (p = 0.64); every model drops there, so that split\'s 11 test subjects were easy. It is fourth on '
-             'MentalArithmetic, Sleep-EDF-78, SEED and both STEW tasks, and seventh on both motor-imagery datasets.',
+             'MentalArithmetic, SEED and both STEW tasks, sixth of ten on Sleep-EDF-78 and seventh on both motor-imagery datasets.',
     'labram': 'Under subject K-fold LaBraM-Base is the steadiest model: first on MentalArithmetic and STEW\'s 3 levels, second on '
-              'Sleep-EDF-78, SEED and STEW rest vs. task (each level with the best), third on PhysioNet-MI; fifth on BCI-IV-2a and '
-              'seventh on Mumtaz2016.',
-    'cbramod': 'Under subject K-fold CBraMod is first on PhysioNet-MI (0.613, above ATCNet, p = 0.002), second on STEW\'s 3 levels and '
-               'third on Sleep-EDF-78, SEED and STEW rest vs. task; last on MentalArithmetic and on SEED-V (near chance).',
-    'l-seqsleepnet': 'Its Sleep-EDF-78 10-fold runs (two folds per GPU, about a day per pair) are queued behind ATCNet on mcl-server. '
-                     'Off-label on STEW (30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 '
+              'SEED and STEW rest vs. task, third on PhysioNet-MI and Sleep-EDF-78 (each level with the best except PhysioNet-MI); '
+              'fifth on BCI-IV-2a and seventh on Mumtaz2016.',
+    'cbramod': 'Under subject K-fold CBraMod is first on PhysioNet-MI (0.613, above ATCNet, p = 0.002), second on STEW\'s 3 levels, '
+               'third on SEED and STEW rest vs. task and fifth on Sleep-EDF-78 (level with the first, p = 0.08); last on '
+               'MentalArithmetic and on SEED-V (near chance).',
+    'l-seqsleepnet': 'Under subject K-fold L-SeqSleepNet is first on Sleep-EDF-78 (κ 0.750), level with braindecode\'s DeepSleepNet, '
+                     'LaBraM-Base, ATCNet and CBraMod (p ≥ 0.08); its Sleep-EDF-78 LOSO runs are queued on mcl-server. Off-label on STEW (30-s windows, not ranked with the 4-s models) LOSO gives 0.804 rest vs. task and 0.540 on 3 '
                      'levels, against 0.767 and 0.541 under its 7 folds.',
     'ddtf-gl': 'Under subject K-fold dDTF-GL+ is first on STEW rest vs. task (0.819, level with LaBraM-Base, p = 0.86), SEED (0.541, level '
                'with LaBraM-Base, p = 0.52) and SEED-V (0.287, every model near chance); second on Mumtaz2016 and third on '
-               'MentalArithmetic and STEW\'s 3 levels, level with the best on each (p ≥ 0.36); fifth on Sleep-EDF-78; eighth on both '
+               'MentalArithmetic and STEW\'s 3 levels, level with the best on each (p ≥ 0.36); seventh of ten on Sleep-EDF-78; eighth on both '
                'motor-imagery datasets. dDTF-GL itself is first on Mumtaz2016 (0.871) and last on motor imagery and Sleep-EDF-78. '
                'Neither score depends much on the protocol (K-fold, LOSO and the fixed splits within ±0.05, except Mumtaz2016, where '
                'every model is lower across folds than on the fixed split).',

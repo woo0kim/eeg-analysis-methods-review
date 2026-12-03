@@ -37,6 +37,14 @@ TARGETS = {
     'SleepEDF': dict(dataset='SleepEDF', protocol='split', folds=[None], seeds=[0], select='kappa', chance=0.0),
     'SEED': dict(dataset='SEED', protocol='subject', folds=[None], seeds=[0], select='kappa', chance=0.0, sub=4),
 }
+# Run only under subject K-fold / LOSO with the shared set (fs_cv.py, 2026-12-03); no search ran on them, so the search, collect and
+# report code keeps iterating TARGETS. Their protocol entries are the fixed splits of the dDTF-GL pipelines, for completeness.
+EXTRA = {
+    'SEED-V': dict(dataset='SEED-V', protocol='subject', folds=[None], seeds=[0], select='kappa', chance=0.0),
+    'STEW-rating3': dict(dataset='STEW', protocol='cbramod', task='rating3', folds=list(range(7)), seeds=[0], select='kappa',
+                         chance=0.0),
+}
+ALL_TARGETS = {**TARGETS, **EXTRA}
 OLD = ('ddtf', 'graph', 'spec', 'spect')
 NEW = ('wav', 'wavt', 'wava', 'ratio', 'rtime', 'asym', 'stat', 'statt', 'coh', 'icoh')
 CHAIN0 = 'dft=1;axb=0;proj=lnt;depth=3;trees=500;lr=0.1'      # the fixed chain of the feature screen
@@ -78,7 +86,7 @@ def mem_available_gb():
 def est_gb(target, feat):
     """Rough peak memory of one run: max(3 x the float32 feature matrix, 0.4 GB per 1,000 features) + 2 GB (fitted to the runs
     of 2026-11-30: SEED 17-34 GB, PhysioNet-MI 4-8 GB)."""
-    ds, n, F = TARGETS[target]['dataset'], 0, 0
+    ds, n, F = ALL_TARGETS[target]['dataset'], 0, 0
     for k in canon(feat).split('+'):
         if not available(ds, k):
             continue
@@ -91,7 +99,7 @@ def est_gb(target, feat):
 
 def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=None, out=None):
     """One run of fs_run.py in its own process. protocol / out: a run on another protocol's folds (fs_cv.py: kfold), written to out."""
-    t = TARGETS[target]
+    t = ALL_TARGETS[target]
     out = out or run_dir(target, feat, chain, norm, fold, seed, final)
     if os.path.exists(os.path.join(out, 'metrics.json')):
         return out

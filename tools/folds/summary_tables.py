@@ -31,11 +31,24 @@ DLABEL = {'BCIC-IV-2a': 'BCI-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016
           'STEW-rating3': 'STEW 3 levels'}
 SHORT = {'BCIC-IV-2a': 'BCI-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016': 'Mumtaz2016', 'MentalArithmetic': 'MentalArithmetic',
          'SleepEDF': 'Sleep-EDF-78', 'SEED': 'SEED', 'SEED-V': 'SEED-V', 'STEW-rest': 'STEW 2-class', 'STEW-rating3': 'STEW 3-level'}
-MODELS = ['labram', 'cbramod', 'eegnet', 'conformer', 'bd-atcnet', 'bd-deepsleepnet', 'lseqsleepnet', 'dgcnn', 'ddtf-gl', 'ddtf-gl-plus']
+MODELS = ['labram', 'cbramod', 'eegnet', 'conformer', 'bd-atcnet', 'bd-deepsleepnet', 'lseqsleepnet', 'dgcnn', 'ddtf-gl', 'ddtf-gl-plus',
+          'ddtf-gl-shared', 'ddtf-gl-pd']
 MLABEL = {'eegnet': 'EEGNet', 'conformer': 'EEG Conformer', 'bd-atcnet': 'ATCNet (bd)', 'bd-deepsleepnet': 'DeepSleepNet (bd)', 'dgcnn': 'DGCNN',
-          'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'lseqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL', 'ddtf-gl-plus': 'dDTF-GL+'}
+          'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'lseqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL', 'ddtf-gl-plus': 'dDTF-GL+',
+          'ddtf-gl-shared': 'dDTF-GL, shared set', 'ddtf-gl-pd': 'dDTF-GL, per-dataset set'}
 GROUP = {'labram': 'Foundation', 'cbramod': '', 'eegnet': 'Small, raw input', 'conformer': '', 'bd-atcnet': '', 'bd-deepsleepnet': 'Sleep',
-         'lseqsleepnet': '', 'dgcnn': 'Spectral input', 'ddtf-gl': '', 'ddtf-gl-plus': 'Tuned here'}
+         'lseqsleepnet': '', 'dgcnn': 'Spectral input', 'ddtf-gl': '', 'ddtf-gl-plus': 'Tuned here', 'ddtf-gl-shared': '', 'ddtf-gl-pd': ''}
+# ddtf-gl-shared / ddtf-gl-pd: the dDTF-GL chain on the feature search's blocks (methods/ddtf-gl/experiments/feature-search, runs in its
+# logs/<target>/cv): one set for every dataset, and each dataset's own blocks and chain (none on SEED-V and STEW 3 levels: no search ran).
+
+
+def na(m, ds):
+    """Why model m has no result on dataset ds by design ('' if it should have one)."""
+    if m == 'lseqsleepnet' and ds != 'SleepEDF':
+        return 'off-label' if ds.startswith('STEW') else 'n.a.'
+    if m == 'ddtf-gl-pd' and ds in ('SEED-V', 'STEW-rating3'):
+        return 'n.a.'
+    return ''
 
 
 def expected_seeds(ds, proto):
@@ -120,8 +133,8 @@ class Tables:
         for m in MODELS:
             cells = []
             for ds in DATASETS:
-                if m == 'lseqsleepnet' and ds != 'SleepEDF':
-                    cells.append('n.a.' if not ds.startswith('STEW') else 'off-label')
+                if na(m, ds):
+                    cells.append(na(m, ds))
                     continue
                 c = self.score(ds, 'kfold', m)
                 c = '…' if c == '–' else c                     # not run yet
@@ -151,7 +164,7 @@ class Tables:
                 out.append(f'| {i + 1} | {name} | {self.score(ds, "kfold", m, rank=False, sd=True)} | {"best" if r is best else fmt_p(p)} | '
                            f'{self.score(ds, "loso", m)} | {self.fixed_score(ds, m)} |')
             for m in MODELS:                     # models still running under K-fold
-                if m in listed or (m == 'lseqsleepnet' and ds != 'SleepEDF'):
+                if m in listed or na(m, ds):
                     continue
                 if (ds, 'kfold', m) in self.res or (ds, 'loso', m) in self.res:
                     out.append(f'| – | {MLABEL[m]} | {self.score(ds, "kfold", m)} | – | {self.score(ds, "loso", m)} | {self.fixed_score(ds, m)} |')
@@ -159,16 +172,18 @@ class Tables:
         return '\n'.join(out).rstrip()
 
     def ddtf(self):
-        out = ['| Dataset | Metric | dDTF-GL: K-fold | LOSO | fixed split | dDTF-GL+: K-fold | LOSO | fixed split | Best other model, K-fold |',
-               '|---|---|---|---|---|---|---|---|---|']
-        for ds in DATASETS:
-            rows = [r for r in ranked(ds, 'kfold', self.res) if not r['model'].startswith('ddtf')]
-            other = f'{MLABEL[rows[0]["model"]]} {rows[0]["pooled"][head(ds)][0]:.4f}' if rows else '–'
-            cells = []
-            for m in ('ddtf-gl', 'ddtf-gl-plus'):
-                cells += [self.score(ds, 'kfold', m), self.score(ds, 'loso', m), self.fixed_score(ds, m)]
-            out.append(f'| {SHORT[ds]} | {head(ds).replace("_", " ")} | ' + ' | '.join(cells) + f' | {other} |')
-        return '\n'.join(out)
+        out = []
+        for pair, names in ((('ddtf-gl', 'ddtf-gl-plus'), ('dDTF-GL', 'dDTF-GL+')), (('ddtf-gl-shared', 'ddtf-gl-pd'), ('Shared set', 'Per-dataset set'))):
+            out += ['' if out else None, f'| Dataset | Metric | {names[0]}: K-fold | LOSO | fixed split | {names[1]}: K-fold | LOSO | fixed split | '
+                    'Best other model, K-fold |', '|---|---|---|---|---|---|---|---|---|']
+            for ds in DATASETS:
+                rows = [r for r in ranked(ds, 'kfold', self.res) if not r['model'].startswith('ddtf')]
+                other = f'{MLABEL[rows[0]["model"]]} {rows[0]["pooled"][head(ds)][0]:.4f}' if rows else '–'
+                cells = []
+                for m in pair:
+                    cells += [na(m, ds)] * 3 if na(m, ds) else [self.score(ds, 'kfold', m), self.score(ds, 'loso', m), self.fixed_score(ds, m)]
+                out.append(f'| {SHORT[ds]} | {head(ds).replace("_", " ")} | ' + ' | '.join(cells) + f' | {other} |')
+        return '\n'.join(x for x in out if x is not None)
 
     def ranks(self):
         out = ['| Group | Model | ' + ' | '.join(SHORT[d] for d in DATASETS) + ' |', '|---|---|' + '---|' * len(DATASETS)]
@@ -177,7 +192,7 @@ class Tables:
             for ds in DATASETS:
                 rk = self.rank.get((ds, 'kfold', m))
                 if rk is None:
-                    cells.append('n.a.' if m == 'lseqsleepnet' and ds != 'SleepEDF' else '…')
+                    cells.append('n.a.' if na(m, ds) else '…')
                 else:
                     cells.append(f'**{rk[0]}** / {rk[1]}' if rk[0] == 1 else f'{rk[0]} / {rk[1]}')
             out.append(f'| {GROUP[m]} | {MLABEL[m]} | ' + ' | '.join(cells) + ' |')
@@ -189,7 +204,7 @@ class Tables:
             missing = []
             for ds in DATASETS:
                 for m in MODELS:
-                    if m == 'lseqsleepnet' and not (ds == 'SleepEDF' or ds.startswith('STEW')):
+                    if na(m, ds) == 'n.a.':
                         continue
                     if m == 'lseqsleepnet' and ds.startswith('STEW') and proto == 'kfold':
                         continue                  # its STEW K-fold runs are l-seqsleepnet/experiments/stew-offlabel

@@ -178,7 +178,7 @@ set_lead(shape(s, 'Findings'), [
      f'({kf("STEW-rest", "ddtf-gl-plus")}) and SEED ({kf("SEED", "ddtf-gl-plus")}).'),
     ('Raw input leads motor imagery:', 'the spectral models are last on BCI-IV-2a and PhysioNet-MI.'),
     ('Foundation models are steady:', 'LaBraM-Base in the top three on 6 of 9; CBraMod first on PhysioNet-MI, last on MentalArithmetic.'),
-    ('Still running:', 'ATCNet on Sleep-EDF-78 and its seeds 1–2 on SEED / SEED-V.')])
+    ('Sleep-EDF-78:', 'L-SeqSleepNet first (κ 0.750), four more level with it. K-fold is complete for every model.')])
 takeaway(s, 'no model wins everywhere; the input representation predicts where a model is strong.')
 
 # 4 Table 2
@@ -196,7 +196,7 @@ set_text(shape(s, 'Header'), 'What it shows')
 set_lead(shape(s, 'Findings'), [
     ('dDTF-GL+ is first or level with the first on 6 of 9:', 'first on STEW 2-class, SEED and SEED-V; level with the first on Mumtaz2016, '
      'MentalArithmetic and STEW 3-level (p ≥ 0.36).'),
-    ('Behind elsewhere:', 'fifth on Sleep-EDF-78 (classifies each epoch alone), eighth on both motor-imagery datasets.'),
+    ('Behind elsewhere:', 'seventh of ten on Sleep-EDF-78 (classifies each epoch alone), eighth on both motor-imagery datasets.'),
     ('dDTF-GL itself', f'is first on Mumtaz2016 ({kf("Mumtaz2016", "ddtf-gl")}) and last on motor imagery and Sleep-EDF-78.'),
     ('SEED-V', 'is near chance for every model (0.26–0.29, chance 0.20).')])
 takeaway(s, 'dDTF-GL+ ranks with the best models on state tasks, not on motor imagery or sleep.')
@@ -232,7 +232,7 @@ set_lead(shape(s, 'Findings'), [
     ('The rank does:', 'under LOSO every model trains on more subjects. dDTF-GL+ ranks the same or better under K-fold on 5 of the 6 '
      'complete settings (MentalArithmetic: 3rd vs. 2nd).'),
     ('Caveat:', 'dDTF-GL+ was tuned on the fixed splits\' validation subjects, some of whom are test subjects here.'),
-    ('LOSO still running:', 'Sleep-EDF-78 for the networks, ATCNet on SEED / SEED-V (to about 12/20).')])
+    ('LOSO still running:', 'Sleep-EDF-78 for six networks (ATCNet\'s on USC CARC), ATCNet on SEED / SEED-V (about 12/6).')])
 takeaway(s, 'K-fold is the protocol from now on; LOSO will be reported next to it.')
 
 # 7 paper protocols
@@ -275,8 +275,8 @@ set_lead(finds[0], [
     ('dDTF-GL+:', 'first or level with the first on 6 of 9 settings; its score barely changes between K-fold and LOSO.'),
     ('Fixed splits:', 'their one clear lead (DGCNN on Mumtaz2016) does not survive cross-validation.')])
 set_lead(finds[1], [
-    ('Fill the last K-fold cells:', 'ATCNet and L-SeqSleepNet on Sleep-EDF-78 by 12/1; ATCNet\'s seeds 1–2 on SEED / SEED-V by about 12/3.'),
-    ('LOSO:', 'the other networks on Sleep-EDF-78 by about 12/5, ATCNet by about 12/20; report it next to K-fold.'),
+    ('K-fold:', 'complete for every model on every dataset (12/3).'),
+    ('LOSO:', 'ATCNet on Sleep-EDF-78 on USC CARC (about 12/4), the rest by about 12/6, L-SeqSleepNet after; report it next to K-fold.'),
     ('dDTF-GL+:', 'tune inside each K-fold fold, so no configuration sees a test subject.'),
     ('Paper:', 'rewrite the review\'s results on subject K-fold.')])
 takeaway(s, 'subject K-fold is the protocol of the review; every model and every paper protocol is in it.')

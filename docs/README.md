@@ -106,6 +106,9 @@ Notes on how the reports relate to the committed code:
   written by `collect.py`); the fixed-split scores are SUMMARY.md's as of `2162f544` (`tools/folds/fixed_split.json`); the
   paper-protocol table is SUMMARY.md's. The figures, the report and the deck are made by `tools/folds/report/` (`make_figs.py`,
   `make_report.py`, `make_deck.py`; the deck's first base was the 2026-11-20 deck), so they regenerate when the last runs land.
+  Revised on 2026-12-02 and 12-03 with the runs that finished after the meeting (section I says so): ATCNet and L-SeqSleepNet on
+  Sleep-EDF-78 under K-fold (L-SeqSleepNet is first there), LaBraM-Base's and CBraMod's Sleep-EDF-78 LOSO, and ATCNet's seeds 1–2 on
+  SEED / SEED-V, which complete K-fold.
 
 ## Templates
 
