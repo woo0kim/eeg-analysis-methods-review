@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from fs_common import CHAIN0, NEW, OLD, TARGETS, available, canon, jobs_for, load, run, save, val_score
+from fs_common import ALL_TARGETS, CHAIN0, NEW, OLD, TARGETS, available, canon, jobs_for, load, run, save, val_score
 
 ALL = list(TARGETS)
 MI = [t for t in TARGETS if TARGETS[t].get('mi')]
@@ -26,7 +26,7 @@ MI = [t for t in TARGETS if TARGETS[t].get('mi')]
 
 def execute(jobs, workers, threads):
     heavy = {'SEED': 0, 'SleepEDF': 1, 'PhysioNet-MI': 2}
-    jobs = sorted(set(jobs), key=lambda j: heavy.get(TARGETS[j[0]]['dataset'], 9))      # long runs first
+    jobs = sorted(set(jobs), key=lambda j: heavy.get(ALL_TARGETS[j[0]]['dataset'], 9))      # long runs first
     with ThreadPoolExecutor(workers) as pool:
         list(pool.map(lambda j: run(j[0], j[1], j[2], j[3], j[4], j[5], threads, j[6]), jobs))
 
@@ -51,15 +51,15 @@ def objective(rep, kind, table, ref, targets):
 def screen(a):
     kinds = a.kinds.split(',') if a.kinds else list(OLD + NEW)
     targets = a.targets.split(',') if a.targets else ALL
-    jobs = [j for k in kinds for t in targets if available(TARGETS[t]['dataset'], k) for j in jobs_for(t, k, CHAIN0, 'none')]
+    jobs = [j for k in kinds for t in targets if available(ALL_TARGETS[t]['dataset'], k) for j in jobs_for(t, k, CHAIN0, 'none')]
     print(f'[{time.strftime("%H:%M")}] screen: {len(jobs)} runs', flush=True)
     execute(jobs, a.workers, a.threads)
     old = load('screen.json', {'val': {}})
     for k in kinds:
         for t in targets:
-            if available(TARGETS[t]['dataset'], k):
+            if available(ALL_TARGETS[t]['dataset'], k):
                 old['val'].setdefault(k, {})[t] = val_score(t, k, CHAIN0, 'none')
-    old.update(chain=CHAIN0, metric={t: TARGETS[t]['select'] for t in ALL})
+    old.update(chain=CHAIN0, metric={t: ALL_TARGETS[t]['select'] for t in dict.fromkeys(ALL + targets)})
     save('screen.json', old)
     for k, row in old['val'].items():
         print(f'  {k:6s} ' + '  '.join(f'{t} {v:.4f}' for t, v in row.items()), flush=True)

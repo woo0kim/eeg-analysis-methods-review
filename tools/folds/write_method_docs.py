@@ -16,7 +16,7 @@ from summary_tables import DATASETS, MLABEL, SHORT, Tables, fmt_p, head, p_value
 M = os.path.normpath(os.path.join(HERE, '../../methods'))
 METHOD = {'eegnet': ['eegnet'], 'eeg-conformer': ['conformer'], 'atcnet': ['bd-atcnet'], 'deepsleepnet': ['bd-deepsleepnet'],
           'dgcnn': ['dgcnn'], 'labram': ['labram'], 'cbramod': ['cbramod'], 'l-seqsleepnet': ['lseqsleepnet'],
-          'ddtf-gl': ['ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd']}
+          'ddtf-gl': ['ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi']}
 TITLE = {'eegnet': 'EEGNet', 'eeg-conformer': 'EEG Conformer', 'atcnet': 'ATCNet', 'deepsleepnet': 'DeepSleepNet', 'dgcnn': 'DGCNN',
          'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'l-seqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL, dDTF-GL+ and the feature-search sets'}
 IMPL = {
@@ -38,8 +38,9 @@ IMPL = {
     'ddtf-gl': 'our implementation of the paper\'s chain (dDTF-GL) and its configuration tuned on the fixed splits\' validation subjects '
                '(dDTF-GL+, [feature-tuning](../feature-tuning)), on the cached feature files; `code/protocols.py` protocols `loso` / `kfold`; '
                'and the dDTF-GL chain on the [feature search](../feature-search)\'s blocks: its shared set (one configuration for every dataset) '
-               'and its per-dataset sets (blocks and chain chosen per dataset; none on SEED-V and STEW 3 levels), whose runs are in that '
-               'experiment\'s `logs/<target>/cv` (`code/fs_cv.py --protocol kfold|loso`)',
+               'its per-dataset sets (blocks and chain chosen per dataset; none on SEED-V and STEW 3 levels) and its motor-imagery set '
+               '(`wava+rtime+asym`, run on every dataset), whose runs are in that experiment\'s `logs/<target>/cv` '
+               '(`code/fs_cv.py --protocol kfold|loso --models ...`)',
 }
 FINDING = {      # ranks among 11 models (12 on Sleep-EDF-78), with the feature search's two dDTF-GL settings (2026-12-03)
     'eegnet': "Under subject K-fold EEGNet is third on BCI-IV-2a (level with the best, EEG Conformer, p = 0.16) and third on SEED-V (near "
@@ -104,7 +105,8 @@ def main():
                  'since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).', '',
                  f'**Answer.** {FINDING[method]}', '',
                  '## Results', '',
-                 'Score pooled over the folds of a seed (every sample predicted once by a model that never saw its subject), mean ± SD '
+                 'Setting: subject K-fold as in [K-fold setting](#k-fold-setting) below (the same folds, seeds and scoring for every '
+                 'model). Score pooled over the folds of a seed (every sample predicted once by a model that never saw its subject), mean ± SD '
                  'over seeds (K-fold: seeds 0–2, Sleep-EDF-78 seed 0, STEW seeds 0–4; LOSO: seed 0); rank among the models run on the '
                  'same folds (1 = best of n); Wilcoxon p against the best model of the dataset over the (seed, fold) runs. The fixed-split '
                  'score is the earlier experiment\'s (mean over seeds 0–4; Sleep-EDF-78 on its common test set). ᵃ fewer seeds than the '
@@ -151,11 +153,17 @@ def main():
                   'of the earlier STEW experiments) and validates on 20% of the non-test subjects. Mumtaz2016 class-stratified, '
                   'Sleep-EDF-78 age-stratified.',
                   '- **Selection:** the networks keep the epoch with the best validation κ (AUROC on binary tasks), as on the fixed '
-                  'splits; dDTF-GL has no epochs and only scores its validation part; dDTF-GL+ runs the configuration selected on the '
-                  'fixed splits\' validation subjects, some of whom are test subjects in these folds (a mild advantage for it).',
+                  'splits; dDTF-GL has no epochs and only scores its validation part; dDTF-GL+ and the feature search\'s shared, '
+                  'per-dataset and motor-imagery sets run the configuration selected on the fixed splits\' validation subjects, some of '
+                  'whom are test subjects in these folds (a mild advantage for them); the nested variant chooses inside each fold.',
                   f'- **Hardware** (`host` of each run): {hw}. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs '
-                  'per GPU; dDTF-GL runs on CPU.', '',
-                  '## Files and reproduction', '',
+                  'per GPU; carc-discovery: USC CARC Discovery, V100 / P100 GPUs and CPU nodes (Slurm); dDTF-GL runs on CPU.', '']
+        lines += ['### K-fold setting', '', 'Every K-fold number on this page comes from this setting, the same for every model '
+                  '(SUMMARY.md Section 2).', '', t.kfold_setting(), '']
+        if method == 'ddtf-gl':
+            lines += ['### The dDTF-GL variants', '', 'The rows above, one per variant (also in SUMMARY.md and methods/ddtf-gl/README.md).',
+                      '', t.ddtf_variants(), '']
+        lines += ['## Files and reproduction', '',
                   '- `logs/runs/<dataset>__<loso|kfold>__fold<NNN>__<model>__s<seed>/`: `record.json` (fold, test subjects, metrics, '
                   'selected epoch, host), `test.npz` (test labels, predictions, binary scores), and the run\'s log without progress bars '
                   '(`log.txt` / `stdout.txt`), per-epoch `metrics.json` where the pipeline writes one, `fold.json` (subjects and sample '

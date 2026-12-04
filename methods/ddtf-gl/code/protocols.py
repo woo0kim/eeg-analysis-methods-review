@@ -23,6 +23,7 @@ theirs; dDTF-GL has no epochs to select, so the validation part is only scored, 
 import json
 import os
 import sys
+import zlib
 
 import numpy as np
 
@@ -44,6 +45,9 @@ def splits(dataset, meta, protocol, task=None, fold=None, seed=0):
     empty = np.array([], dtype=np.int64)
     if protocol in ('loso', 'kfold'):
         return pinned(dataset, meta, protocol, task, fold)
+    if protocol.startswith('nested:'):                            # nested:<n_inner>:<inner>, inside K-fold fold `fold`
+        _, n_inner, inner = protocol.split(':')
+        return nested(dataset, meta, task, fold, int(inner), int(n_inner))
     if dataset in ('STEW', 'STEW-raw') and protocol == 'si':      # the bundle's setting: test fold k, training the other six, no validation
         folds = json.load(open(FOLDS))['rest-task']['test_subjects']
         subj = meta['subject']
@@ -120,6 +124,29 @@ def pinned(dataset, meta, protocol, task, fold):
     assert len(out['test']) and len(out['train']), (dataset, protocol, task, fold)
     assert sorted(set(subj[out['test']])) == sorted(map(str, f['test'])), (dataset, protocol, fold, 'test subjects missing')
     return dict(**out, y=y)
+
+
+def nested(dataset, meta, task, fold, inner, n_inner):
+    """Inner fold `inner` of `n_inner` inside subject K-fold fold `fold` (added 2026-12-03 for the feature search's nested selection):
+    the outer fold's test subjects stay out entirely; its training and validation subjects are dealt into n_inner groups (pinned RNG
+    per dataset, task and fold; by class where every subject has one class, as on Mumtaz2016); group `inner` is the validation part
+    and the other groups train. The test part is the outer fold's, so a run's test predictions are never used for selection."""
+    base = pinned(dataset, meta, 'kfold', task, fold)
+    y = base['y']
+    subj = sample_subjects(dataset, meta)
+    pool = np.sort(np.concatenate([base['train'], base['val']]))
+    who = sorted(set(subj[pool]))
+    cls = {s: set(y[pool][subj[pool] == s].tolist()) for s in who}
+    strat = all(len(v) == 1 for v in cls.values())
+    rng = np.random.default_rng(np.random.SeedSequence([20261203, zlib.crc32(f'{dataset}|{task}|{fold}'.encode())]))
+    groups, i = [[] for _ in range(n_inner)], 0
+    for c in (sorted({next(iter(v)) for v in cls.values()}) if strat else [None]):
+        for s in rng.permutation([s for s in who if not strat or next(iter(cls[s])) == c]):
+            groups[i % n_inner].append(str(s))
+            i += 1
+    va = np.isin(subj[pool], groups[inner])
+    assert va.any() and (~va).any(), (dataset, task, fold, inner, 'empty inner part')
+    return dict(train=pool[~va], val=pool[va], test=base['test'], y=y)
 
 
 def order_pool(dataset, meta):

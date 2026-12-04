@@ -37,10 +37,12 @@ TARGETS = {
     'SleepEDF': dict(dataset='SleepEDF', protocol='split', folds=[None], seeds=[0], select='kappa', chance=0.0),
     'SEED': dict(dataset='SEED', protocol='subject', folds=[None], seeds=[0], select='kappa', chance=0.0, sub=4),
 }
-# Run only under subject K-fold / LOSO with the shared set (fs_cv.py, 2026-12-03); no search ran on them, so the search, collect and
-# report code keeps iterating TARGETS. Their protocol entries are the fixed splits of the dDTF-GL pipelines, for completeness.
+# Added 2026-12-03: the shared set under subject K-fold / LOSO (fs_cv.py), then a per-dataset search of their own (fs_search.py
+# screen --targets, fs_perds.py --targets) on the fixed splits of the dDTF-GL pipelines, as the seven TARGETS had; SEED-V's search runs
+# use every 4th training window, as SEED's. The shared and motor-imagery searches and their collect / report code iterate TARGETS
+# only; every lookup by target name uses ALL_TARGETS.
 EXTRA = {
-    'SEED-V': dict(dataset='SEED-V', protocol='subject', folds=[None], seeds=[0], select='kappa', chance=0.0),
+    'SEED-V': dict(dataset='SEED-V', protocol='subject', folds=[None], seeds=[0], select='kappa', chance=0.0, sub=4),
     'STEW-rating3': dict(dataset='STEW', protocol='cbramod', task='rating3', folds=list(range(7)), seeds=[0], select='kappa',
                          chance=0.0),
 }
@@ -97,8 +99,9 @@ def est_gb(target, feat):
     return max(3 * n * F * 4 / 1e9, 0.4 * F / 1000) + 2
 
 
-def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=None, out=None):
-    """One run of fs_run.py in its own process. protocol / out: a run on another protocol's folds (fs_cv.py: kfold), written to out."""
+def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=None, out=None, sub=None):
+    """One run of fs_run.py in its own process. protocol / out: a run on another protocol's folds (fs_cv.py: kfold), written to out;
+    sub: train on every sub-th training window (fs_nested.py's search runs on SEED / SEED-V)."""
     t = ALL_TARGETS[target]
     out = out or run_dir(target, feat, chain, norm, fold, seed, final)
     if os.path.exists(os.path.join(out, 'metrics.json')):
@@ -120,6 +123,8 @@ def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=No
         args += ['--protocol', protocol]
     if not final and not protocol and t.get('sub', 1) > 1:
         args += ['--train-sub', str(t['sub'])]
+    elif sub and sub > 1:
+        args += ['--train-sub', str(sub)]
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', **{k: str(threads) for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')})
     with open(os.path.join(out, 'stdout.txt'), 'w') as f:
         proc = subprocess.Popen(['nice', '-n', '10'] + args, stdout=f, stderr=subprocess.STDOUT, env=env)
@@ -134,14 +139,14 @@ def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=No
 
 
 def jobs_for(target, feat, chain, norm, final=False):
-    t = TARGETS[target]
+    t = ALL_TARGETS[target]
     seeds = range(5) if final else t['seeds']
     return [(target, feat, chain, norm, f, s, final) for f in t['folds'] for s in seeds]
 
 
 def val_score(target, feat, chain, norm):
     """The pipeline's checkpoint metric on the validation predictions, pooled over folds, mean over the search seeds."""
-    t = TARGETS[target]
+    t = ALL_TARGETS[target]
     vals = []
     for s in t['seeds']:
         ys, ps, pr = [], [], []
@@ -157,7 +162,7 @@ def val_logloss(target, feat, chain, norm):
     """Log loss of the validation probabilities, pooled over folds, mean over the search seeds: the tie-breaker of the per-dataset
     search, for candidates the checkpoint metric cannot tell apart (Mumtaz2016's validation AUROC is 1.000 for many)."""
     from sklearn.metrics import log_loss
-    t = TARGETS[target]
+    t = ALL_TARGETS[target]
     vals = []
     for s in t['seeds']:
         ys, pr = [], []
@@ -178,7 +183,7 @@ def chain_str(c):
 def test_scores(target, feat, chain, norm, metric):
     """Per-seed test values of the final runs (the metric pooled over folds for STEW)."""
     from sklearn.metrics import accuracy_score, balanced_accuracy_score
-    t = TARGETS[target]
+    t = ALL_TARGETS[target]
     out = []
     for s in range(5):
         ys, ps, pr = [], [], []

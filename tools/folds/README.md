@@ -92,7 +92,8 @@ python tools/folds/report/make_figs.py . <figs>
 python tools/folds/report/make_report.py . <figs> docs/reports/subject-cv/<date>_subject-cv_weekly-report.docx
 python tools/folds/report/make_deck.py . <figs> docs/reports/subject-cv/2026-11-29_subject-cv_weekly-slides.pptx \
     docs/reports/subject-cv/<date>_subject-cv_weekly-slides.pptx
-# the 2026-12-03 report and deck (with the feature search's settings): make_report_1203.py, make_deck_1203.py (same arguments)
+# the 2026-12-03 report and deck (with the feature search's settings): make_report_1203.py <repo> <figs> <out.docx>, and
+# make_deck_1203.py <repo> <figs> docs/reports/subject-cv/2026-12-03_subject-cv_weekly-slides.pptx <out.pptx> (the deck is its own base)
 ```
 
 The prose of SUMMARY.md Section 2, the report and the deck states numbers that the scripts do not check: re-read it against the new

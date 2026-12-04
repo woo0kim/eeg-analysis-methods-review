@@ -19,7 +19,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from fs_common import CHAIN0, NEW, OLD, TARGETS, canon, chain_str, jobs_for, load, run, run_dir, save, val_logloss, val_score
+from fs_common import ALL_TARGETS, CHAIN0, NEW, OLD, TARGETS, canon, chain_str, jobs_for, load, run, run_dir, save, val_logloss, val_score
 
 TIE = 1e-3
 BASE = dict(dft=1.0, axb=False, proj=('lnt',), depth=3, trees=500, lr=0.1)
@@ -70,7 +70,7 @@ def pick(s, ll, floor=None):
 
 def pipeline(target, runner, a):
     """runner(jobs) runs the jobs (fs_collect.py replays with a runner that runs nothing: every run exists)."""
-    t = TARGETS[target]
+    t = ALL_TARGETS[target]
     sc = load('screen.json')['val']
     blocks = [k for k in OLD + NEW if target in sc.get(k, {})]
     out = dict(target=target, metric=t['select'], seeds=t['seeds'], min_gain=a.min_gain, tie=TIE, blocks=blocks, trace=[])

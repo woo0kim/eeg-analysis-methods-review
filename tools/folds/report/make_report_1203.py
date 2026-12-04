@@ -17,7 +17,7 @@ from lxml import etree
 
 REPO, FIGS, OUT = sys.argv[1:4]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
-from summary_tables import DATASETS, MLABEL, SHORT, Tables, fmt_p, head, na, p_value, ranked  # noqa: E402
+from summary_tables import DATASETS, EXPLAIN, HERE as FOLDS, MLABEL, SHORT, SHORTDEF, Tables, fmt_p, head, na, p_value, ranked  # noqa: E402
 
 DATE = '12/03/2026'
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
@@ -163,7 +163,7 @@ def figure(path, width_in=6.3):
 
 
 # ---------------- numbers used in the text ----------------
-DDTF = ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd')
+DDTF = ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi')
 NEW = ('ddtf-gl-shared', 'ddtf-gl-pd')
 N_NET = sum(1 for r in json.load(open(os.path.join(REPO, 'tools/folds/results/runs.json')))
             if not r['model'].startswith('ddtf') and not (r['dataset'].startswith('STEW') and r['protocol'] == 'kfold'))
@@ -172,6 +172,28 @@ n_first_models = len(set(firsts.values()))
 level = [ds for ds in DATASETS if (lambda rk: len(rk) > 1 and (p_value(ds, 'kfold', rk[0], rk[1], t.per_run) or 0) >= 0.05)(ranked(ds, 'kfold', t.res))]
 FIX_FIRST = {ds: max(((m, v[ds]) for m, v in fixed.items() if ds in v), key=lambda kv: kv[1])[0] for ds in DATASETS}
 changed = [ds for ds in DATASETS if not ds.startswith('STEW') and firsts[ds] != FIX_FIRST[ds]]
+
+
+def alone(ds, v):
+    """(score, rank, n, p against the first) of dDTF-GL variant v ranked with the other models only; None if not run."""
+    r = t.res.get((ds, 'kfold', v))
+    if na(v, ds) or not r or not r.get('pooled'):
+        return None
+    rows = ranked(ds, 'kfold', t.res, alone=v)
+    i = rows.index(r)
+    return r['pooled'][head(ds)][0], i + 1, len(rows), (None if i == 0 else p_value(ds, 'kfold', rows[0], r, t.per_run))
+
+
+def alone_cell(ds, v):
+    a = alone(ds, v)
+    if a is None:
+        return na(v, ds) or 'running'
+    return f'{a[0]:.3f} ({a[1]} / {a[2]})'
+
+
+def alone_level(v):
+    """Settings where variant v, alone with the other models, is first or within noise of the first (p >= 0.05)."""
+    return [ds for ds in DATASETS if alone(ds, v) and (alone(ds, v)[3] is None or alone(ds, v)[3] >= 0.05)]
 
 
 def score(ds, m):
@@ -210,7 +232,9 @@ gain_mi = [score(ds, m) - score(ds, 'ddtf-gl-plus') for ds in MI for m in NEW]
 p_mi_first = max(p_first(ds, m) for ds in MI for m in NEW)
 p_mi_plus = max(p_pair(ds, 'ddtf-gl-plus', m) for ds in MI for m in NEW)
 lab_top3 = sum(1 for ds in DATASETS if t.rank.get((ds, 'kfold', 'labram'), (99,))[0] <= 3)
-pending = [f'{MLABEL[m]} on {SHORT[ds]}' for ds in DATASETS for m in NEW if not na(m, ds) and score(ds, m) is None]
+pending = ([f'the shared set on {" and ".join(SHORT[ds] for ds in DATASETS if not na("ddtf-gl-shared", ds) and score(ds, "ddtf-gl-shared") is None)}']
+           if any(not na('ddtf-gl-shared', ds) and score(ds, 'ddtf-gl-shared') is None for ds in DATASETS) else []) + \
+          (['the motor-imagery set'] if any(score(ds, 'ddtf-gl-mi') is None for ds in DATASETS) else [])
 
 # ---------------- I. tasks ----------------
 section('I. Task achieved Last Week')
@@ -235,11 +259,43 @@ para(T_FBHDR, 'Labmates Feedback'); put(copy.deepcopy(T_EMPTY)); put(copy.deepco
 
 # ---------------- III. report ----------------
 section('III. Report')
+para(T_SUB, 'Setting and dDTF-GL variants')
+rows = []
+for ds in DATASETS:
+    fj = json.load(open(os.path.join(FOLDS, ('STEW' if ds.startswith('STEW') else ds) + '.json')))
+    f = fj['kfold'][{'STEW-rest': 'rest-task', 'STEW-rating3': 'rating3'}[ds]] if ds.startswith('STEW') else fj['kfold']
+    rows.append([SHORT[ds], str(len({x for g in f for x in g['test']})), str(len(f)),
+                 f'{len(f[0]["train"])} / {len(f[0]["val"])} / {len(f[0]["test"])}', {'Mumtaz2016': 'class', 'SleepEDF': 'age'}.get(ds, '–'),
+                 '0' if ds == 'SleepEDF' else '0–4' if ds.startswith('STEW') else '0–2',
+                 {'balanced_acc': 'balanced accuracy', 'kappa': 'κ', 'accuracy': 'accuracy'}[head(ds)]])
+caption('Table 1. The subject K-fold setting of every result in this report: pinned folds (tools/folds); every subject is a test '
+        'subject once; in each fold 20% of the non-test subjects (pinned draw) validate and the rest train.')
+table(['Setting', 'Subjects', 'K', 'Fold 0: train / val / test', 'Strata', 'Seeds', 'Score'], rows, [1500, 900, 450, 2000, 900, 900, 1450])
+lead('Networks.', 'Each runs its dataset\'s shared pipeline unchanged (samples, preprocessing, recipe) and keeps the epoch with the best '
+     'validation κ (AUROC on the binary tasks).')
+lead('dDTF-GL variants.', 'No epochs: each trains on the fold\'s training subjects with its configuration (Table 2); the validation '
+     'subjects are only scored. The configurations of dDTF-GL+ and of the feature search\'s three sets were chosen once, on the fixed '
+     'splits\' validation subjects, and run unchanged in every fold, so some of the subjects they were chosen on are test subjects '
+     'here; the nested variant chooses inside each fold, on the fold\'s non-test subjects only.')
+lead('Score.', 'The test predictions of a seed\'s K folds are pooled into one score (every sample predicted once, by a model that never '
+     'saw its subject) and averaged over seeds; ranks are among the models with a result; p is a Wilcoxon signed-rank test (two-sided; exact for up to 50 pairs with no ties or zero differences, otherwise the normal approximation with tie correction) over the '
+     '(seed, fold) runs. LOSO, where shown: one subject per test fold, seed 0.')
+for k in ('metric', 'seeds', 'strata'):
+    lead(EXPLAIN[k][0] + '.', EXPLAIN[k][1][:1].upper() + EXPLAIN[k][1][1:])
+rows = [[MLABEL.get(v, v)] + list(SHORTDEF[v]) for v in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-nested')]
+caption('Table 2. The dDTF-GL variants. All end in the same kind of chain (standardise, optional feature selection, projection features, '
+        'XGBoost); they differ in the feature blocks, in how much is chosen per dataset and in which subjects it is chosen on. The 14 '
+        'blocks: dDTF-GL+\'s four and ten new ones (wavelet energy, the slow waveform below ~4 Hz, band-power ratios and asymmetry, '
+        'statistics, coherence). The nested variant is running.')
+table(['Variant', 'Feature blocks', 'How the blocks are chosen', 'Chain', 'Chosen on', 'Under K-fold'], rows, [1350, 1550, 1700, 1500, 1500, 1500])
+for k in ('blocks', 'nested'):
+    lead(EXPLAIN[k][0] + '.', EXPLAIN[k][1][:1].upper() + EXPLAIN[k][1][1:])
+
 para(T_SUB, 'Every model under subject K-fold')
-lead('The ranking.', 'Figure A shows every model\'s rank and score on every setting, with the two new dDTF-GL settings as the last two rows; '
-     'Table 2 the first two per setting and the best dDTF-GL variant.')
+lead('The ranking.', 'Figure A shows every model\'s rank and score on every setting, with the dDTF-GL variants as the last rows; '
+     'Table 3 the first two per setting and the best dDTF-GL variant.')
 figure(os.path.join(FIGS, 'fig_ranks.png'), 6.4)
-caption('Figure A. Rank under subject K-fold (1 = best of n, darkest) and score of every model on every setting. bd: braindecode\'s '
+caption('Figure A. Rank under subject K-fold (setting: Table 1; dDTF-GL variants: Table 2; 1 = best of n, darkest) and score of every model on every setting. bd: braindecode\'s '
         'implementation. L-SeqSleepNet runs on Sleep-EDF-78 only; the per-dataset sets exist only where the search ran'
         + ('; still running: ' + ', '.join(pending) if pending else '') + '.')
 rows = []
@@ -250,11 +306,11 @@ for ds in DATASETS:
     p = p_first(ds, m)
     rows.append([SHORT[ds], f'{MLABEL[a]} {kf(ds, a)}', f'{MLABEL[b]} {kf(ds, b)} ({pbest(ds, b)})',
                  f'{MLABEL[m].replace("dDTF-GL ", "")} {kf(ds, m)} ({rank(ds, m)}{"" if p is None else ", " + fmt_p(p)})'])
-caption('Table 2. Subject K-fold: the first two models of each setting (Wilcoxon p of the second against the first over the (seed, fold) '
+caption('Table 3. Subject K-fold (setting: Table 1): the first two models of each setting (Wilcoxon p of the second against the first over the (seed, fold) '
         'runs) and the best of the four dDTF-GL variants (rank / n, p against the first). Balanced accuracy; Sleep-EDF-78 κ; STEW accuracy.')
 table(['Setting', 'First', 'Second (vs. first)', 'Best dDTF-GL variant (rank, vs. first)'], rows, [1400, 2000, 2600, 3000])
 lead('The first place moves from dataset to dataset.', f'{WORD[n_first_models]} different models are first somewhere; on {len(level)} of 9 '
-     'settings the first is within noise of the second (Table 2).')
+     'settings the first is within noise of the second (Table 3).')
 lead('A dDTF-GL variant is first or level with the first on ' + f'{len(dd_level)} of 9 settings',
      '(' + ', '.join(SHORT[d] for d in dd_level) + '). The per-dataset set is clearly first on STEW 2-class '
      f'({kf("STEW-rest", "ddtf-gl-pd")} against {MLABEL[ranked("STEW-rest", "kfold", t.res)[1]["model"]]} '
@@ -272,13 +328,25 @@ lead('Sleep staging still belongs to the sequence models.', f'L-SeqSleepNet (κ 
 lead('Foundation models.', f'LaBraM-Base is first on MentalArithmetic and STEW 3-level and in the top three on {lab_top3} of 9 settings; '
      'CBraMod is first on PhysioNet-MI and last on MentalArithmetic.')
 
-para(T_SUB, 'The four dDTF-GL variants')
+para(T_SUB, 'The dDTF-GL variants')
 rows = []
 for ds in DATASETS:
     rows.append([SHORT[ds]] + [(na(m, ds) or (f'{kf(ds, m)} ({rank(ds, m)})' if score(ds, m) is not None else 'running')) for m in DDTF])
-caption('Table 3. Subject K-fold score (rank / n among all models) of dDTF-GL (the paper\'s chain), dDTF-GL+ (its four blocks and chain '
-        'tuned per dataset), the shared set and the per-dataset sets of the feature search.')
-table(['Setting', 'dDTF-GL', 'dDTF-GL+', 'Shared set', 'Per-dataset set'], rows, [1500, 1850, 1850, 1850, 1950])
+caption('Table 4. Subject K-fold score (rank / n among all models; setting: Table 1) of dDTF-GL (the paper\'s chain), dDTF-GL+ (its four blocks and chain '
+        'tuned per dataset), and the feature search\'s shared set, per-dataset sets and motor-imagery set (wava+rtime+asym, every dataset).')
+table(['Setting', 'dDTF-GL', 'dDTF-GL+', 'Shared set', 'Per-dataset set', 'Motor-imagery set'], rows, [1300, 1550, 1550, 1550, 1600, 1550])
+rows = [[SHORT[ds]] + [alone_cell(ds, v) for v in DDTF] for ds in DATASETS]
+caption('Table 5. Each dDTF-GL variant ranked alone with the eight other methods (no other dDTF-GL variant in the field): score (rank / n).')
+table(['Setting', 'dDTF-GL', 'dDTF-GL+', 'Shared set', 'Per-dataset set', 'Motor-imagery set'], rows, [1300, 1550, 1550, 1550, 1600, 1550])
+lead('Alone with the other models,', 'each variant is first or level with the first on: ' +
+     '; '.join(f'{MLABEL[v].replace("dDTF-GL ", "")} {len(alone_level(v))} of {sum(1 for ds in DATASETS if alone(ds, v))}'
+               for v in DDTF if any(alone(ds, v) for ds in DATASETS)) +
+     ' settings run (p ≥ 0.05 against the first). Every grid is in SUMMARY.md, Section 2.')
+# the user's notes, typed into the report in Word on 2026-12-03 (report_1203_user_notes.xml, their paragraphs verbatim): kept in place
+_notes = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'report_1203_user_notes.xml')
+if os.path.exists(_notes):
+    for _el in etree.parse(_notes).getroot():
+        put(copy.deepcopy(_el))
 gains = {ds: max(score(ds, m) for m in NEW if score(ds, m) is not None) - score(ds, 'ddtf-gl-plus')
          for ds in DATASETS if any(score(ds, m) is not None for m in NEW)}
 up = sorted((g, ds) for ds, g in gains.items() if g > 0.01)[::-1]
@@ -290,14 +358,14 @@ both = [ds for ds in DATASETS if score(ds, 'ddtf-gl-pd') is not None and score(d
 diff = {ds: score(ds, 'ddtf-gl-shared') - score(ds, 'ddtf-gl-pd') for ds in both}
 lead('One set for every dataset is nearly enough.', f'The shared set is within 0.01 of the per-dataset sets on '
      f'{sum(1 for v in diff.values() if abs(v) <= 0.01)} of {len(both)} settings; elsewhere: ' +
-     ', '.join(f'{SHORT[ds]} {v:+.3f}'.replace('-', '−') for ds, v in diff.items() if abs(v) > 0.01) + ' (shared minus per-dataset).')
+     ', '.join(f'{SHORT[ds]} ' + f'{v:+.3f}'.replace('-', '−') for ds, v in diff.items() if abs(v) > 0.01) + ' (shared minus per-dataset).')
 lead('A caveat for the comparison.', 'The new settings\' blocks and chains, like dDTF-GL+\'s, were chosen on the fixed splits\' '
      'validation subjects, some of whom are test subjects in these folds, and from 14 candidate blocks; the networks ran with fixed '
      'recipes. A search inside each fold would remove that advantage.')
 
 para(T_SUB, 'What changed from the fixed splits')
 figure(os.path.join(FIGS, 'fig_slopes.png'), 6.4)
-caption('Figure B. Score on the fixed split (left) and under subject K-fold (right) for every model, per dataset; the four dDTF-GL '
+caption('Figure B. Score on the fixed split (left) and under subject K-fold (right; Table 1) for every model, per dataset; the dDTF-GL '
         'variants in colour, every other model grey. STEW is not shown: its fixed split was already its 7 folds.')
 mumtaz_drop = [fixed[m]['Mumtaz2016'] - score('Mumtaz2016', m) for m in fixed if 'Mumtaz2016' in fixed[m] and score('Mumtaz2016', m) is not None]
 lead(f'The first place changes on {len(changed)} of the seven fixed-split datasets', '(' + ', '.join(SHORT[d] for d in changed) + '). '

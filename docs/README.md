@@ -115,7 +115,11 @@ Notes on how the reports relate to the committed code:
   `fs_cv.py`, made by the other dDTF-GL session on 2026-12-02; `--protocol loso` added 2026-12-03). Written while LOSO was running
   (the new settings, ATCNet on Sleep-EDF-78 on USC CARC, the other Sleep-EDF-78 networks) and before the shared set's SEED-V and
   STEW 3-level runs finished: those cells read "running". Made by `tools/folds/report/make_report_1203.py` and `make_deck_1203.py`
-  (the deck from the 2026-11-29 deck), every number computed from `tools/folds/results`.
+  (the deck from the 2026-11-29 deck), every number computed from `tools/folds/results`. Revised the same day with the feature
+  search's motor-imagery set (columns "running" until its runs finish) and each dDTF-GL variant ranked alone with the other
+  methods (report Table 5, slide 8; every grid in SUMMARY.md Section 2). Revised again on 2026-12-03 / 04: the K-fold setting of every
+  result (report Table 1, slide 3) and what each dDTF-GL variant is and how they differ (report Table 2, slide 4), generated from
+  `tools/folds/summary_tables.py` as in SUMMARY.md Section 2 and methods/ddtf-gl/README.md.
 
 ## Templates
 

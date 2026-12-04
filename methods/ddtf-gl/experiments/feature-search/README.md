@@ -160,6 +160,20 @@ BCI-IV-2a and SEED, fourth on PhysioNet-MI, fifth on Mumtaz2016 and sixth of 14 
 
 ## Subject K-fold
 
+**Names in the repository's tables.** Shared set: `dDTF-GL shared set` (model `ddtf-gl-shared`). Per-dataset blocks with the tuned
+chain: `dDTF-GL per-dataset set` (`ddtf-gl-pd`; dDTF-GL+'s per-dataset tuning, extended from its 4 blocks to these 14). Motor imagery
+set: `dDTF-GL motor-imagery set` (`ddtf-gl-mi`). The per-dataset search nested inside each K-fold fold: `dDTF-GL+ per dataset, nested`
+(`ddtf-gl-nested`, [code/fs_nested.py](code/fs_nested.py)). Each is defined next to dDTF-GL and dDTF-GL+ in
+[SUMMARY.md, The dDTF-GL variants](../../../../SUMMARY.md#the-ddtf-gl-variants); the folds, seeds and scoring are in
+[SUMMARY.md, K-fold setting](../../../../SUMMARY.md#k-fold-setting).
+
+**Added 2026-12-03 / 04** (with every other model's subject-cv runs): LOSO for the shared and per-dataset sets (`fs_cv.py --protocol
+loso`); the shared set on SEED-V and STEW 3 levels, which the search did not cover (`fs_common.EXTRA`), and the per-dataset search on
+those two (`fs_search.py screen --targets`, `fs_perds.py --targets`); the motor imagery set on every dataset (`fs_cv.py --models
+ddtf-gl-mi`); and the nested search (`fs_nested.py`, one CARC Slurm task per dataset and outer fold: inner 3-fold cross-validation
+over the fold's training and validation subjects, `methods/ddtf-gl/code/protocols.py` `nested:<k>:<j>`). Their results enter the
+tables as their runs finish.
+
 (2026-12-02, [code/fs_cv.py](code/fs_cv.py), [fs_cv_report.py](code/fs_cv_report.py).) The repository's protocol since 2026-11-29:
 the shared set (`ddtf-gl-shared`) and the per-dataset blocks with the tuned chain (`ddtf-gl-pd`) on the pinned K-fold folds of
 [tools/folds](../../../../tools/folds), with every other model's seeds (0–2; Sleep-EDF-78 seed 0; STEW seeds 0–4, whose K-fold folds are
@@ -182,8 +196,8 @@ seeds, Wilcoxon p against the best over the (seed, fold) runs.
 Mean rank over the seven datasets: per dataset 3.43, shared set 4.14, LaBraM-Base 4.57, ATCNet 5.57, CBraMod and dDTF-GL+ 5.86, DGCNN
 6.86, DeepSleepNet 7.14, dDTF-GL and EEGNet 8.00, EEG Conformer 8.14. Against dDTF-GL+ the two settings gain most on motor imagery
 (BCI-IV-2a +0.14, PhysioNet-MI +0.14); both are first or second on SEED; across subjects the shared set is within 0.002 of the
-per-dataset blocks or above them everywhere except STEW (coherence: −0.060) and Sleep-EDF-78 (−0.022). Other models' subject-cv runs are read from the repository's exports as of
-2026-12-02 (the working tree, including exports not yet committed); ATCNet on SEED has fewer seeds.
+per-dataset blocks or above them everywhere except STEW (coherence: −0.059) and Sleep-EDF-78 (−0.022). Other models' subject-cv runs are read from the repository's exports as of
+2026-12-03 (every model with all its seeds on these seven datasets).
 
 ## Caveats
 
