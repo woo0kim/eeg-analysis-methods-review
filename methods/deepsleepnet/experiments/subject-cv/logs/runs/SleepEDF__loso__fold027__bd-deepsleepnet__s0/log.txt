@@ -1,0 +1,418 @@
+Namespace(seed=0, cuda=0, epochs=50, batch_size=64, lr=0.0001, weight_decay=0.05, optimizer='AdamW', clip_value=1, dropout=0.1, classifier='all_patch_reps', downstream_dataset='ISRUC', datasets_dir='/home/wkim/repro-folds/sleep_folds/loso_027', num_of_classes=5, model_dir='/home/wkim/repro-folds/runs/SleepEDF__loso__fold027__bd-deepsleepnet__s0', num_workers=4, label_smoothing=0.1, multi_lr=True, frozen=False, use_pretrained_weights=True, foundation_dir='', accum=2, model='bd-deepsleepnet')
+7868 1668 106
+9642
+  return F.conv2d(input, weight, bias, self.stride,
+SeqModel(
+  (encoder): BDDeepSleepNetEncoder(
+    (m): DeepSleepNet(
+      (cnn1): _CNNPath(
+        (conv1): Sequential(
+          (0): Conv2d(1, 64, kernel_size=(1, 100), stride=(1, 12), padding=(0, 44), bias=False)
+          (1): BatchNorm2d(64, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ReLU()
+        )
+        (pool1): MaxPool2d(kernel_size=(1, 8), stride=(1, 8), padding=(0, 2), dilation=1, ceil_mode=False)
+        (dropout): Dropout(p=0.5, inplace=False)
+        (conv2): Sequential(
+          (0): Conv2d(64, 128, kernel_size=(1, 8), stride=(1, 1), padding=same, bias=False)
+          (1): BatchNorm2d(128, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ReLU()
+        )
+        (conv3): Sequential(
+          (0): Conv2d(128, 128, kernel_size=(1, 8), stride=(1, 1), padding=same, bias=False)
+          (1): BatchNorm2d(128, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ReLU()
+        )
+        (conv4): Sequential(
+          (0): Conv2d(128, 128, kernel_size=(1, 8), stride=(1, 1), padding=same, bias=False)
+          (1): BatchNorm2d(128, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ReLU()
+        )
+        (pool2): MaxPool2d(kernel_size=(1, 4), stride=(1, 4), padding=(0, 1), dilation=1, ceil_mode=False)
+      )
+      (cnn2): _CNNPath(
+        (conv1): Sequential(
+          (0): Conv2d(1, 64, kernel_size=(1, 800), stride=(1, 100), padding=(0, 350), bias=False)
+          (1): BatchNorm2d(64, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ELU(alpha=1.0)
+        )
+        (pool1): MaxPool2d(kernel_size=(1, 4), stride=(1, 4), padding=(0, 0), dilation=1, ceil_mode=False)
+        (dropout): Dropout(p=0.5, inplace=False)
+        (conv2): Sequential(
+          (0): Conv2d(64, 128, kernel_size=(1, 6), stride=(1, 1), padding=same, bias=False)
+          (1): BatchNorm2d(128, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ELU(alpha=1.0)
+        )
+        (conv3): Sequential(
+          (0): Conv2d(128, 128, kernel_size=(1, 6), stride=(1, 1), padding=same, bias=False)
+          (1): BatchNorm2d(128, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ELU(alpha=1.0)
+        )
+        (conv4): Sequential(
+          (0): Conv2d(128, 128, kernel_size=(1, 6), stride=(1, 1), padding=same, bias=False)
+          (1): BatchNorm2d(128, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          (2): ELU(alpha=1.0)
+        )
+        (pool2): MaxPool2d(kernel_size=(1, 2), stride=(1, 2), padding=(0, 1), dilation=1, ceil_mode=False)
+      )
+      (dropout): Dropout(p=0.5, inplace=False)
+      (bilstm): LSTM(6144, 512, num_layers=2, batch_first=True, dropout=0.5, bidirectional=True)
+      (residual_shortcut): Sequential(
+        (0): Linear(in_features=6144, out_features=1024, bias=False)
+        (1): BatchNorm1d(1024, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (flatten_cnn): Rearrange('batch filters nchans ntimes -> batch (filters nchans ntimes)')
+      (add_seq_dim): Rearrange('batch features -> batch 1 features')
+      (remove_seq_dim): Rearrange('batch 1 features -> batch features')
+      (features_extractor): Identity()
+      (final_layer): Identity()
+    )
+  )
+  (head): Sequential(
+    (0): Linear(in_features=1024, out_features=512, bias=True)
+    (1): GELU(approximate='none')
+  )
+  (sequence_encoder): TransformerEncoder(
+    (layers): ModuleList(
+      (0): TransformerEncoderLayer(
+        (self_attn): MultiheadAttention(
+          (out_proj): NonDynamicallyQuantizableLinear(in_features=512, out_features=512, bias=True)
+        )
+        (linear1): Linear(in_features=512, out_features=2048, bias=True)
+        (dropout): Dropout(p=0.1, inplace=False)
+        (linear2): Linear(in_features=2048, out_features=512, bias=True)
+        (norm1): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+        (norm2): LayerNorm((512,), eps=1e-05, elementwise_affine=True)
+        (dropout1): Dropout(p=0.1, inplace=False)
+        (dropout2): Dropout(p=0.1, inplace=False)
+      )
+    )
+  )
+  (classifier): Linear(in_features=512, out_features=5, bias=True)
+)
+parameters: backbone 0, other 44,176,901, total 44,176,901
+Epoch 1 : Training Loss: 0.94744, acc: 0.52262, kappa: 0.51863, f1: 0.63659, LR: 0.00010, Time elapsed 0.40 mins
+[[ 6261   523  1001    54   107]
+ [  519  1386  1352     6   150]
+ [   73   425 13235    62    42]
+ [    0     0  1911   858     0]
+ [  131  1065  3375     0   824]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.52262, kappa: 0.51863, f1: 0.63659
+Epoch 2 : Training Loss: 0.80617, acc: 0.69428, kappa: 0.69142, f1: 0.76685, LR: 0.00010, Time elapsed 0.39 mins
+[[ 6488   321   367    75   695]
+ [  340   723  1583     8   759]
+ [   16   103 12821   433   464]
+ [    0     0   552  2217     0]
+ [   36    79  1415     3  3862]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.69428, kappa: 0.69142, f1: 0.76685
+Epoch 3 : Training Loss: 0.77518, acc: 0.73327, kappa: 0.69869, f1: 0.77653, LR: 0.00010, Time elapsed 0.39 mins
+[[ 6794   503   211    96   342]
+ [  413  1166  1402    39   393]
+ [   30   290 12000  1331   186]
+ [    0     0   139  2630     0]
+ [   67   433  1328    46  3521]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.73327, kappa: 0.69869, f1: 0.77653
+Epoch 4 : Training Loss: 0.74974, acc: 0.74906, kappa: 0.72354, f1: 0.79233, LR: 0.00010, Time elapsed 0.38 mins
+[[ 6875   268    92    10   701]
+ [  425  1075   993    15   905]
+ [   33   277 11687   690  1150]
+ [    0     0   369  2398     2]
+ [   65   141   542    37  4610]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.74906, kappa: 0.72354, f1: 0.79233
+Epoch 5 : Training Loss: 0.73405, acc: 0.74412, kappa: 0.70210, f1: 0.77227, LR: 0.00010, Time elapsed 0.39 mins
+[[ 6748   223   114    91   770]
+ [  428   871  1292    25   797]
+ [   21   192 11190  1559   875]
+ [    0     1   138  2629     1]
+ [   67   142   523    34  4629]]
+Epoch 6 : Training Loss: 0.72675, acc: 0.75679, kappa: 0.72022, f1: 0.79515, LR: 0.00010, Time elapsed 0.38 mins
+[[ 6724   409    70    31   712]
+ [  554  1429   685     4   741]
+ [   40   841 11474   627   855]
+ [    0     3   396  2369     1]
+ [   88   421   382     3  4501]]
+Epoch 7 : Training Loss: 0.71876, acc: 0.76505, kappa: 0.71766, f1: 0.79195, LR: 0.00010, Time elapsed 0.38 mins
+[[ 6221   561   167    22   975]
+ [  272  1441   912    15   773]
+ [   19   503 11585  1046   684]
+ [    0     1   202  2565     1]
+ [   54   208   488    24  4621]]
+Epoch 8 : Training Loss: 0.71848, acc: 0.75574, kappa: 0.74190, f1: 0.81223, LR: 0.00009, Time elapsed 0.38 mins
+[[ 6608   916   103     6   313]
+ [  315  1476  1231     3   388]
+ [   54   320 12618   494   351]
+ [    2     1   473  2293     0]
+ [   72   319   823     2  4179]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.75574, kappa: 0.74190, f1: 0.81223
+Epoch 9 : Training Loss: 0.71779, acc: 0.77505, kappa: 0.76116, f1: 0.82063, LR: 0.00009, Time elapsed 0.38 mins
+[[ 7252   325    81     8   280]
+ [  463  1291  1021     3   635]
+ [  107   410 12003   544   773]
+ [    2     0   414  2351     2]
+ [   95   206   385    27  4682]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.77505, kappa: 0.76116, f1: 0.82063
+Epoch 10 : Training Loss: 0.70590, acc: 0.76463, kappa: 0.73487, f1: 0.80130, LR: 0.00009, Time elapsed 0.39 mins
+[[ 6767   583   138    16   442]
+ [  257  1167  1436    26   527]
+ [   21   171 11898  1092   655]
+ [    0     0   187  2581     1]
+ [   58   196   566    56  4519]]
+Epoch 11 : Training Loss: 0.69583, acc: 0.76433, kappa: 0.72979, f1: 0.80051, LR: 0.00009, Time elapsed 0.39 mins
+[[ 6535   750   143    22   496]
+ [  244  1350   968    26   825]
+ [   16   319 11877   950   675]
+ [    0     0   233  2536     0]
+ [   48   203   618    51  4475]]
+Epoch 12 : Training Loss: 0.68874, acc: 0.76480, kappa: 0.72859, f1: 0.79894, LR: 0.00009, Time elapsed 0.38 mins
+[[ 6501   583   174    38   650]
+ [  333  1372  1118    32   558]
+ [   40   333 11946  1135   383]
+ [    0     0   194  2575     0]
+ [   66   151   751    54  4373]]
+Epoch 13 : Training Loss: 0.68903, acc: 0.79251, kappa: 0.76407, f1: 0.82716, LR: 0.00008, Time elapsed 0.39 mins
+[[ 6835   552    85     9   465]
+ [  298  1686   862     8   559]
+ [   21   554 12060   729   473]
+ [    0     2   306  2461     0]
+ [   50   208   538    24  4575]]
+kappa increasing....saving weights !! 
+Val Evaluation: acc: 0.79251, kappa: 0.76407, f1: 0.82716
+Epoch 14 : Training Loss: 0.68018, acc: 0.77408, kappa: 0.74169, f1: 0.80835, LR: 0.00008, Time elapsed 0.39 mins
+[[ 6636   726   136    14   434]
+ [  276  1358  1117    24   638]
+ [   32   315 11964  1024   502]
+ [    0     0   191  2578     0]
+ [   65   136   605    48  4541]]
+Epoch 15 : Training Loss: 0.67546, acc: 0.79384, kappa: 0.74380, f1: 0.81306, LR: 0.00008, Time elapsed 0.39 mins
+[[ 6741   765    69    19   352]
+ [  252  1754   842    43   522]
+ [   33   613 11453  1299   439]
+ [    0     0   133  2636     0]
+ [   51   246   561    74  4463]]
+Epoch 16 : Training Loss: 0.67292, acc: 0.76796, kappa: 0.73779, f1: 0.81121, LR: 0.00008, Time elapsed 0.40 mins
+[[ 6258  1106   124     7   451]
+ [  189  1715  1117     3   389]
+ [   23   425 12406   601   382]
+ [    0     0   362  2407     0]
+ [   56   388   702    20  4229]]
+Epoch 17 : Training Loss: 0.66611, acc: 0.78194, kappa: 0.75301, f1: 0.81514, LR: 0.00007, Time elapsed 0.39 mins
+[[ 7021   482   115    16   312]
+ [  352  1326  1152    17   566]
+ [   34   304 11856  1144   499]
+ [    0     0   180  2589     0]
+ [   61   144   587    40  4563]]
+Epoch 18 : Training Loss: 0.65982, acc: 0.78386, kappa: 0.75762, f1: 0.82175, LR: 0.00007, Time elapsed 0.38 mins
+[[ 7014   496    78     8   350]
+ [  412  1580   923    16   482]
+ [   43   648 11906   705   535]
+ [    0     0   365  2404     0]
+ [   64   224   499    49  4559]]
+Epoch 19 : Training Loss: 0.65383, acc: 0.78315, kappa: 0.75196, f1: 0.81789, LR: 0.00007, Time elapsed 0.39 mins
+[[ 6792   672    77     8   397]
+ [  275  1561  1065    11   501]
+ [   31   467 11865   712   762]
+ [    0     1   314  2451     3]
+ [   59   257   398    36  4645]]
+Epoch 20 : Training Loss: 0.64783, acc: 0.78058, kappa: 0.75076, f1: 0.81687, LR: 0.00007, Time elapsed 0.38 mins
+[[ 6836   504    89    12   505]
+ [  466  1582   937    26   402]
+ [   39   577 11963   790   468]
+ [    0     0   304  2465     0]
+ [   70   313   520    45  4447]]
+Epoch 21 : Training Loss: 0.64794, acc: 0.76849, kappa: 0.74551, f1: 0.81327, LR: 0.00006, Time elapsed 0.39 mins
+[[ 6558   841   134     6   407]
+ [  221  1437  1206     6   543]
+ [   18   367 12233   591   628]
+ [    0     0   391  2378     0]
+ [   59   158   552    23  4603]]
+Epoch 22 : Training Loss: 0.64187, acc: 0.77054, kappa: 0.72382, f1: 0.79395, LR: 0.00006, Time elapsed 0.36 mins
+[[ 6867   477   124    22   456]
+ [  403  1281  1229    46   454]
+ [   31   323 11289  1766   428]
+ [    0     0    85  2684     0]
+ [   70   167   616    75  4467]]
+Epoch 23 : Training Loss: 0.63560, acc: 0.77303, kappa: 0.75340, f1: 0.81622, LR: 0.00006, Time elapsed 0.39 mins
+[[ 7033   500    88    12   313]
+ [  472  1322  1195    10   414]
+ [   62   364 12171   805   435]
+ [    0     1   274  2494     0]
+ [   91   267   625    29  4383]]
+Epoch 24 : Training Loss: 0.63013, acc: 0.78723, kappa: 0.75881, f1: 0.82117, LR: 0.00005, Time elapsed 0.40 mins
+[[ 7135   386    80    11   334]
+ [  417  1504  1027    19   446]
+ [   52   531 11893   947   414]
+ [    1     0   224  2544     0]
+ [   69   234   624    48  4420]]
+Epoch 25 : Training Loss: 0.62560, acc: 0.79031, kappa: 0.75194, f1: 0.81821, LR: 0.00005, Time elapsed 0.41 mins
+[[ 6889   620    86    14   337]
+ [  320  1655  1043    24   371]
+ [   32   556 11787  1097   365]
+ [    1     0   181  2587     0]
+ [   61   235   670    40  4389]]
+Epoch 26 : Training Loss: 0.62051, acc: 0.78677, kappa: 0.75281, f1: 0.81651, LR: 0.00005, Time elapsed 0.41 mins
+[[ 7037   443   105    10   351]
+ [  434  1474  1017    32   456]
+ [   40   523 11693  1124   457]
+ [    4     0   195  2570     0]
+ [   67   218   502    59  4549]]
+Epoch 27 : Training Loss: 0.61621, acc: 0.78286, kappa: 0.73921, f1: 0.80708, LR: 0.00004, Time elapsed 0.41 mins
+[[ 7003   503    68    12   360]
+ [  446  1507   965    39   456]
+ [   64   527 11339  1249   658]
+ [    3     1   164  2600     1]
+ [   75   388   367    71  4494]]
+Epoch 28 : Training Loss: 0.61160, acc: 0.77245, kappa: 0.74983, f1: 0.81456, LR: 0.00004, Time elapsed 0.40 mins
+[[ 7010   525   109     8   294]
+ [  501  1404  1127    21   360]
+ [   75   444 12080   834   404]
+ [    6     0   304  2459     0]
+ [   99   228   658    53  4357]]
+Epoch 29 : Training Loss: 0.60726, acc: 0.77670, kappa: 0.74837, f1: 0.81525, LR: 0.00004, Time elapsed 0.40 mins
+[[ 6787   636    86    10   427]
+ [  335  1509  1067    13   489]
+ [   47   647 11898   659   586]
+ [    3     0   369  2397     0]
+ [   63   190   461    32  4649]]
+Epoch 30 : Training Loss: 0.60080, acc: 0.78040, kappa: 0.73353, f1: 0.80310, LR: 0.00004, Time elapsed 0.40 mins
+[[ 6882   553   110    17   384]
+ [  365  1482  1082    39   445]
+ [   35   486 11356  1516   444]
+ [    1     1   121  2646     0]
+ [   60   229   594    59  4453]]
+Epoch 31 : Training Loss: 0.59544, acc: 0.77886, kappa: 0.74944, f1: 0.81650, LR: 0.00003, Time elapsed 0.41 mins
+[[ 7051   490    92    11   302]
+ [  452  1602  1045    13   301]
+ [   52   603 11918   825   439]
+ [    0     1   296  2472     0]
+ [   97   450   583    38  4227]]
+Epoch 32 : Training Loss: 0.59178, acc: 0.75660, kappa: 0.74096, f1: 0.80966, LR: 0.00003, Time elapsed 0.40 mins
+[[ 6819   364   113     7   643]
+ [  464  1466  1023    18   442]
+ [   55   608 12174   467   533]
+ [    5     1   585  2176     2]
+ [   73   269   526    51  4476]]
+Epoch 33 : Training Loss: 0.58892, acc: 0.77686, kappa: 0.72811, f1: 0.79986, LR: 0.00003, Time elapsed 0.41 mins
+[[ 6853   497   106    16   474]
+ [  442  1560   977    35   399]
+ [   41   647 11301  1353   495]
+ [    0     1   167  2601     0]
+ [   69   318   579    66  4363]]
+Epoch 34 : Training Loss: 0.58513, acc: 0.78347, kappa: 0.73666, f1: 0.80562, LR: 0.00002, Time elapsed 0.41 mins
+[[ 7142   445    79    18   262]
+ [  475  1553   976    34   375]
+ [   50   661 11250  1454   422]
+ [    0     1   132  2636     0]
+ [   87   315   630    55  4308]]
+Epoch 35 : Training Loss: 0.58124, acc: 0.78066, kappa: 0.75464, f1: 0.81780, LR: 0.00002, Time elapsed 0.39 mins
+[[ 6971   543    93     9   330]
+ [  400  1417  1119    24   453]
+ [   46   447 11925   854   565]
+ [    3     1   285  2479     1]
+ [   77   191   472    49  4606]]
+Epoch 36 : Training Loss: 0.57698, acc: 0.78801, kappa: 0.74859, f1: 0.81409, LR: 0.00002, Time elapsed 0.41 mins
+[[ 7043   474    90    11   328]
+ [  396  1536  1002    37   442]
+ [   42   617 11508  1190   480]
+ [    2     1   185  2581     0]
+ [   87   210   478    89  4531]]
+Epoch 37 : Training Loss: 0.57438, acc: 0.77488, kappa: 0.75453, f1: 0.81933, LR: 0.00002, Time elapsed 0.40 mins
+[[ 7102   432    93     8   311]
+ [  499  1525   989    14   386]
+ [   50   634 12031   661   461]
+ [    4     1   420  2344     0]
+ [  102   296   542    43  4412]]
+Epoch 38 : Training Loss: 0.56989, acc: 0.78878, kappa: 0.75392, f1: 0.81901, LR: 0.00001, Time elapsed 0.40 mins
+[[ 7060   491    73     9   313]
+ [  420  1614   984    24   371]
+ [   47   625 11682   965   518]
+ [    0     1   248  2519     1]
+ [   91   336   454    44  4470]]
+Epoch 39 : Training Loss: 0.56576, acc: 0.78623, kappa: 0.74849, f1: 0.81356, LR: 0.00001, Time elapsed 0.39 mins
+[[ 7056   454    73    10   353]
+ [  437  1503   988    26   459]
+ [   52   579 11530  1120   556]
+ [    2     1   198  2568     0]
+ [   90   256   457    49  4543]]
+Epoch 40 : Training Loss: 0.56635, acc: 0.78744, kappa: 0.74261, f1: 0.81001, LR: 0.00001, Time elapsed 0.40 mins
+[[ 7085   439    69    13   340]
+ [  453  1571   931    35   423]
+ [   41   751 11259  1253   533]
+ [    2     1   184  2582     0]
+ [   83   300   420    65  4527]]
+Epoch 41 : Training Loss: 0.56470, acc: 0.78838, kappa: 0.75394, f1: 0.81895, LR: 0.00001, Time elapsed 0.40 mins
+[[ 7012   530    83     9   312]
+ [  433  1592   965    28   395]
+ [   47   656 11706   940   488]
+ [    1     1   249  2518     0]
+ [   83   275   467    51  4519]]
+Epoch 42 : Training Loss: 0.56174, acc: 0.78994, kappa: 0.74984, f1: 0.81601, LR: 0.00001, Time elapsed 0.40 mins
+[[ 7040   523    83    11   289]
+ [  415  1627   963    34   374]
+ [   46   621 11546  1136   488]
+ [    1     1   195  2572     0]
+ [   87   310   489    65  4444]]
+Epoch 43 : Training Loss: 0.56030, acc: 0.78508, kappa: 0.74983, f1: 0.81590, LR: 0.00001, Time elapsed 0.40 mins
+[[ 6932   518    94    10   392]
+ [  401  1589   982    27   414]
+ [   42   595 11715   958   527]
+ [    1     1   259  2508     0]
+ [   81   274   480    55  4505]]
+Epoch 44 : Training Loss: 0.55765, acc: 0.78671, kappa: 0.74735, f1: 0.81382, LR: 0.00000, Time elapsed 0.40 mins
+[[ 6940   518    90    10   388]
+ [  388  1580   968    33   444]
+ [   46   612 11569  1083   527]
+ [    1     1   216  2551     0]
+ [   75   259   472    58  4531]]
+Epoch 45 : Training Loss: 0.55709, acc: 0.78670, kappa: 0.75126, f1: 0.81668, LR: 0.00000, Time elapsed 0.40 mins
+[[ 6970   490    88    10   388]
+ [  410  1578   971    32   422]
+ [   44   592 11696   990   515]
+ [    1     1   238  2529     0]
+ [   77   279   473    59  4507]]
+Epoch 46 : Training Loss: 0.55737, acc: 0.78613, kappa: 0.74883, f1: 0.81488, LR: 0.00000, Time elapsed 0.39 mins
+[[ 6965   480    92    12   397]
+ [  399  1577   971    35   431]
+ [   44   597 11629  1052   515]
+ [    0     1   230  2538     0]
+ [   76   280   470    64  4505]]
+Epoch 47 : Training Loss: 0.55625, acc: 0.78663, kappa: 0.75347, f1: 0.81840, LR: 0.00000, Time elapsed 0.40 mins
+[[ 6975   520    85     9   357]
+ [  394  1577   992    26   424]
+ [   40   579 11752   940   526]
+ [    1     1   266  2501     0]
+ [   81   264   460    54  4536]]
+Epoch 48 : Training Loss: 0.55622, acc: 0.78400, kappa: 0.74422, f1: 0.81184, LR: 0.00000, Time elapsed 0.40 mins
+[[ 6952   518    82    10   384]
+ [  408  1589   980    33   403]
+ [   51   642 11557  1082   505]
+ [    1     1   222  2545     0]
+ [   87   300   490    66  4452]]
+Epoch 49 : Training Loss: 0.55726, acc: 0.78734, kappa: 0.74944, f1: 0.81552, LR: 0.00000, Time elapsed 0.41 mins
+[[ 6980   521    83    10   352]
+ [  398  1593   985    33   404]
+ [   46   603 11612  1068   508]
+ [    1     1   224  2543     0]
+ [   79   282   473    62  4499]]
+Epoch 50 : Training Loss: 0.55643, acc: 0.78802, kappa: 0.75352, f1: 0.81890, LR: 0.00000, Time elapsed 0.40 mins
+[[ 7049   501    78     9   309]
+ [  422  1617   968    25   381]
+ [   48   675 11691   934   489]
+ [    1     1   261  2506     0]
+ [   87   309   474    51  4474]]
+***************************Test************************
+***************************Test results************************
+Test Evaluation: acc: 0.75706, kappa: 0.74754, f1: 0.81702
+[[318  33  15   0   3]
+ [ 15  58  72   0  14]
+ [ 15  87 703  12  37]
+ [  0   2  71 268   0]
+ [  0  10  10   0 377]]
+best epoch 13 (validation kappa 0.76407)
+Done!!!!!

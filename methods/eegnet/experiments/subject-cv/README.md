@@ -2,7 +2,7 @@
 
 **Question.** How does the model rank when every model is trained, selected and tested on the same subject folds, cross-validated over all subjects, instead of on one fixed subject split? Subject K-fold is the repository's protocol since 2026-11-29; leave one subject out (LOSO) runs alongside. Folds, rules and tools: [tools/folds](../../../../tools/folds).
 
-**Answer.** Under subject K-fold EEGNet is third on BCI-IV-2a (level with the best, EEG Conformer, p = 0.16) and third on SEED-V (near chance), and last on both STEW tasks and next to last on Sleep-EDF-78. Its first place on BCI-IV-2a under CBraMod's fixed 5 / 2 / 2 split belonged to that split's two test subjects: over three folds EEG Conformer, ATCNet and EEGNet are level.
+**Answer.** Under subject K-fold EEGNet is third on BCI-IV-2a (level with the best, EEG Conformer, p = 0.16) and fifth on SEED-V (near chance), and last on both STEW tasks and third from last on Sleep-EDF-78. Its first place on BCI-IV-2a under CBraMod's fixed 5 / 2 / 2 split belonged to that split's two test subjects: over three folds EEG Conformer, ATCNet and EEGNet are level.
 
 ## Results
 
@@ -10,22 +10,22 @@ Setting: subject K-fold as in [K-fold setting](#k-fold-setting) below (the same 
 
 | Dataset | Metric | K-fold: score ± SD (rank / n) | vs. best | LOSO (rank / n) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| BCI-IV-2a | balanced acc | 0.5258 ± 0.0218 (3 / 11) | p = 0.164 | 0.5203 (4 / 9) | 0.5288 |
-| PhysioNet-MI | balanced acc | 0.5851 ± 0.0026 (7 / 11) | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
-| Mumtaz2016 | balanced acc | 0.8365 ± 0.0286 (7 / 11) | p = 0.561 | 0.8400 (8 / 9) | 0.8828 |
-| MentalArithmetic | balanced acc | 0.6154 ± 0.0292 (8 / 11) | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
-| Sleep-EDF-78 | kappa | 0.6498 (11 / 12) | p = 0.002 | – | 0.6815 |
-| SEED | balanced acc | 0.5126 ± 0.0088 (9 / 11) | p < 0.001 | 0.5117 (7 / 8) | 0.5227 |
-| SEED-V | balanced acc | 0.2755 ± 0.0026 (3 / 9) | p = 0.041 | 0.2606 (7 / 8) | 0.2468 |
-| STEW 2-class | accuracy | 0.6648 ± 0.0061 (11 / 11) | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |
-| STEW 3-level | accuracy | 0.4975 ± 0.0200 (9 / 9) | p < 0.001 | 0.4932 (9 / 9) | 0.4975 |
+| BCI-IV-2a | balanced acc | 0.5258 ± 0.0218 (3 / 13) | p = 0.164 | 0.5203 (4 / 9) | 0.5288 |
+| PhysioNet-MI | balanced acc | 0.5851 ± 0.0026 (9 / 13) | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
+| Mumtaz2016 | balanced acc | 0.8365 ± 0.0286 (7 / 12) | p = 0.561 | 0.8400 (8 / 9) | 0.8828 |
+| MentalArithmetic | balanced acc | 0.6154 ± 0.0292 (9 / 13) | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
+| Sleep-EDF-78 | kappa | 0.6498 (12 / 14) | p = 0.002 | 0.6539 (8 / 9) | 0.6815 |
+| SEED | balanced acc | 0.5126 ± 0.0088 (9 / 12) | p < 0.001 | 0.5117 (7 / 8) | 0.5227 |
+| SEED-V | balanced acc | 0.2755 ± 0.0026 (5 / 12) | p = 0.083 | 0.2606 (7 / 8) | 0.2468 |
+| STEW 2-class | accuracy | 0.6648 ± 0.0061 (12 / 12) | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |
+| STEW 3-level | accuracy | 0.4975 ± 0.0200 (12 / 12) | p < 0.001 | 0.4932 (9 / 9) | 0.4975 |
 
 ## Setup
 
 - **Model and recipe:** our PyTorch EEGNet-8,2, the model of [pytorch-cbramod-splits](../pytorch-cbramod-splits) (CBraMod pipeline) and of the SEED, Sleep-EDF and STEW pipeline experiments. Each dataset's shared pipeline runs unchanged (samples, preprocessing, optimizer, epochs, checkpoint rule, metric code); only the subjects of training, validation and test change.
 - **Folds** (`tools/folds/<dataset>.json`): LOSO tests one subject and validates on 20% of the others; K-fold deals the subjects into K folds (5; BCI-IV-2a 3, Sleep-EDF-78 10; STEW its existing 7, so STEW's K-fold runs are the ones of the earlier STEW experiments) and validates on 20% of the non-test subjects. Mumtaz2016 class-stratified, Sleep-EDF-78 age-stratified.
 - **Selection:** the networks keep the epoch with the best validation κ (AUROC on binary tasks), as on the fixed splits; dDTF-GL has no epochs and only scores its validation part; dDTF-GL+ and the feature search's shared, per-dataset and motor-imagery sets run the configuration selected on the fixed splits' validation subjects, some of whom are test subjects in these folds (a mild advantage for them); the nested variant chooses inside each fold.
-- **Hardware** (`host` of each run): mcl-server: BCI-IV-2a K-fold, BCI-IV-2a LOSO, PhysioNet-MI K-fold, Mumtaz2016 K-fold, Mumtaz2016 LOSO, MentalArithmetic K-fold, MentalArithmetic LOSO, STEW 2-class LOSO, STEW 3-level LOSO; mcl-server2: PhysioNet-MI LOSO, Sleep-EDF-78 K-fold, SEED K-fold, SEED LOSO, SEED-V K-fold, SEED-V LOSO; STEW K-fold: as recorded in the earlier STEW experiments. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; carc-discovery: USC CARC Discovery, V100 / P100 GPUs and CPU nodes (Slurm); dDTF-GL runs on CPU.
+- **Hardware** (`host` of each run): mcl-server: BCI-IV-2a K-fold, BCI-IV-2a LOSO, PhysioNet-MI K-fold, Mumtaz2016 K-fold, Mumtaz2016 LOSO, MentalArithmetic K-fold, MentalArithmetic LOSO, STEW 2-class LOSO, STEW 3-level LOSO; mcl-server2: PhysioNet-MI LOSO, Sleep-EDF-78 K-fold, Sleep-EDF-78 LOSO, SEED K-fold, SEED LOSO, SEED-V K-fold, SEED-V LOSO; STEW K-fold: as recorded in the earlier STEW experiments. mcl-server: 8× Quadro M6000 12 GB; mcl-server2: RTX A6000 48 GB, two runs per GPU; carc-discovery: USC CARC Discovery, V100 / P100 GPUs and CPU nodes (Slurm); dDTF-GL runs on CPU.
 
 ### K-fold setting
 
@@ -48,6 +48,7 @@ Every K-fold number on this page comes from this setting, the same for every mod
 - **dDTF-GL variants:** no epochs: each trains on the fold's training subjects with its configuration (table above); the validation subjects are only scored, except for the nested variant, which chooses its configuration by cross-validation over them and the training subjects.
 - **Score:** the test predictions of a seed's K folds pooled into one score (every sample predicted once, by a model that never saw its subject), mean ± SD over seeds; rank among the models with a result; Wilcoxon signed-rank test (two-sided; exact for up to 50 pairs with no ties or zero differences, otherwise the normal approximation with tie correction) over the (seed, fold) runs both models have (none below 6 pairs).
 - **LOSO** (where shown): the same, one subject per test fold, seed 0, tests over subjects.
+- **Windows:** every model, dDTF-GL included, reads the same samples of a dataset: CBraMod's trials / windows at 200 Hz (BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic), 1-s samples (SEED, SEED-V), 30-s epochs (Sleep-EDF-78), 4-s windows (STEW; 128 Hz, the foundation models the same windows at 200 Hz). dDTF-GL's 6-s STEW windows appear only in its paper's protocol. On Sleep-EDF-78 the networks also see 20 neighbouring epochs (L-SeqSleepNet 200); the dDTF-GL variants classify each epoch alone.
 - **Metric (per dataset; every model on a dataset uses the same one):** balanced accuracy (the mean recall over classes; chance = 1 / classes) on BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, SEED and SEED-V, as CBraMod's benchmark reports it; Cohen's κ on Sleep-EDF-78, the sleep-staging standard, because the sleep stages are very unequal in size and κ discounts chance agreement; accuracy on STEW, as its pipeline and the dDTF-GL paper report it. Every run also has the other metrics (RESULTS.md).
 - **Seeds:** "0–2" means seeds 0, 1 and 2 (each fold trained three times); "0" means seed 0 only (one run per fold). Three seeds, because K-fold already trains every model K times per seed and the folds are the main repetition; one on Sleep-EDF-78 (10 folds of up to a day each; its seed-to-seed spread on the fixed split was 0.001–0.005 κ); five on STEW, whose K-fold runs are the earlier STEW experiments' runs on the same 7 folds, made with seeds 0–4.
 - **Strata:** subjects are dealt into folds so that one property is balanced across folds: Mumtaz2016 by class (each subject is a patient or a control, so every test fold has both), Sleep-EDF-78 by age (subjects of 25–101 years; sleep changes with age). "–": no stratification.

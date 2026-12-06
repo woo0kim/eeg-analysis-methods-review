@@ -11,9 +11,14 @@ For one target and one outer fold k of tools/folds/<dataset>.json (kfold):
              single block; each step adds the block that raises the score most, by at least --min-gain; candidates within TIE of the
              best are tied and the lowest log loss wins), then dDTF-GL+'s chain stages (projections, counts, classifier; a candidate
              replaces the chain only with a strictly higher score).
+  three selections from one search (added 2026-12-04, at the user's request, to test whether more blocks help):
+             strict  ddtf-gl-nested      the path's prefix while every step gained >= --min-gain (0.005, fs_perds.py's rule)
+             loose   ddtf-gl-nested-g0   the whole path: blocks added while they raise the inner score at all (<= --max-steps)
+             all     ddtf-gl-nested-all  every block the dataset has, no block selection (the chain's DFT stage picks numbers)
+             each gets its own chain stages, then:
   final      the selected blocks and chain trained on the outer fold's training subjects and scored on its test subjects with every
-             model's K-fold seeds (0-2; Sleep-EDF-78 0; STEW 0-4), as model ddtf-gl-nested:
-             $FS_RUNS/<target>/cv/<target>__kfold__fold<k>__ddtf-gl-nested__s<seed>/ (the names tools/folds/collect.py reads)
+             model's K-fold seeds (0-2; Sleep-EDF-78 0; STEW 0-4): $FS_RUNS/<target>/cv/<target>__kfold__fold<k>__<model>__s<seed>/
+             (the names tools/folds/collect.py reads); a selection identical to an earlier one copies its final runs
 SEED and SEED-V search runs train on every 4th window (--sub, as their fixed-split searches); the final runs train on all.
 
   python fs_nested.py --target T --outer K [--inner-k 3] [--workers 6] [--threads 4] [--sub N] [--min-gain 0.005] [--max-steps 6]
@@ -23,6 +28,7 @@ the final runs. Inner runs: $FS_RUNS/<target>/nested/fold<K>/<config id>__inner<
 import argparse
 import json
 import os
+import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -33,7 +39,7 @@ from fs_common import ALL_TARGETS, CHAIN0, NEW, OLD, RESULTS, RUNS, available, c
 from fs_cv import cv_dir
 from fs_perds import BASE, STAGES, TIE
 
-MODEL = 'ddtf-gl-nested'
+MODELS = {'strict': 'ddtf-gl-nested', 'loose': 'ddtf-gl-nested-g0', 'all': 'ddtf-gl-nested-all'}
 
 
 def inner_dir(target, k, feat, chain, j):
@@ -93,6 +99,8 @@ class Search:
         return min((r for r, v in ok.items() if v[0] >= top - TIE), key=lambda r: (ok[r][1], len(r[0].split('+')), r[0]))
 
     def blocks(self):
+        """Greedy forward selection with no threshold: a block is added while it raises the inner score at all (up to --max-steps);
+        the path of accepted steps gives the 0.005 selection (its prefix while every step gained >= --min-gain) and the loose one."""
         ds = self.t['dataset']
         bl = [k for k in OLD + NEW if available(ds, k)]
         self.out['blocks'] = bl
@@ -101,57 +109,78 @@ class Search:
         best = res[cur][0]
         self.out['trace'].append(dict(step=0, rep=cur[0], score=best, candidates={f: v[0] for (f, _), v in res.items()},
                                       logloss={f: v[1] for (f, _), v in res.items()}))
-        self.out.update(selected=cur[0], selected_score=best)
         self.dump()
         self.log(f'step 0: {cur[0]} {best:.4f}')
-        cur = cur[0]
+        cur, path = cur[0], [(cur[0], best)]
         for step in range(1, self.a.max_steps + 1):
             cands = [canon(f'{cur}+{k}') for k in bl if k not in cur.split('+')]
             if not cands:
                 break
             res = self.evaluate([(f, CHAIN0) for f in cands])
-            top = self.pick(res, best + self.a.min_gain)
+            top = self.pick(res, best + 1e-12)
             self.out['trace'].append(dict(step=step, rep=None if top is None else top[0], score=None if top is None else res[top][0],
                                           candidates={f: v[0] for (f, _), v in res.items()}, logloss={f: v[1] for (f, _), v in res.items()}))
+            self.dump()
             if top is None:
-                self.dump()
-                self.log(f'step {step}: no block adds {self.a.min_gain}; selected {cur} {best:.4f}')
+                self.log(f'step {step}: no block raises the score; path ends at {cur} {best:.4f}')
                 break
             cur, best = top[0], res[top][0]
-            self.out.update(selected=cur, selected_score=best)
-            self.dump()
+            path.append((cur, best))
             self.log(f'step {step}: {cur} {best:.4f}')
-        return cur, best
+        strict = [path[0]]
+        for rep, v in path[1:]:
+            if v - strict[-1][1] < self.a.min_gain:
+                break
+            strict.append((rep, v))
+        allb = canon('+'.join(bl))
+        v_all = self.evaluate([(allb, CHAIN0)])[(allb, CHAIN0)][0]
+        sel = {'strict': strict[-1], 'loose': path[-1], 'all': (allb, v_all)}
+        self.out['path'] = [dict(blocks=r, score=v) for r, v in path]
+        self.out['selections'] = {k: dict(model=MODELS[k], blocks=r, block_score=v) for k, (r, v) in sel.items()}
+        self.dump()
+        return sel
 
-    def chain(self, cur, best):
+    def chain(self, label, cur, best):
         c, cs = dict(BASE), best
-        self.out['chain_stages'] = []
+        stages = []
         for name, gen in STAGES:
             cands = gen(c)
             chains = [chain_str(x) for x in cands]
             res = self.evaluate([(cur, ch) for ch in chains])
             for x, ch in zip(cands, chains):                          # tune.py's rule
                 v = res[(cur, ch)][0]
-                if v is not None and v > cs + 1e-12 and ch != chain_str(c):
+                if v is not None and cs is not None and v > cs + 1e-12 and ch != chain_str(c):
                     c, cs = x, v
-            self.out['chain_stages'].append(dict(stage=name, candidates={ch: res[(cur, ch)][0] for ch in chains}, selected=chain_str(c),
-                                                 score=cs))
-            self.out.update(chain=chain_str(c), chain_score=cs)
+            stages.append(dict(stage=name, candidates={ch: res[(cur, ch)][0] for ch in chains}, selected=chain_str(c), score=cs))
+            self.out['selections'][label].update(chain_stages=stages, chain=chain_str(c), chain_score=cs)
             self.dump()
-            self.log(f'chain stage {name}: {chain_str(c)} {cs:.4f}')
+            self.log(f'{label}: chain stage {name}: {chain_str(c)} {cs if cs is None else round(cs, 4)}')
         return chain_str(c)
 
-    def final(self, cur, chain):
+    def final(self, label, cur, chain, done_by):
+        """Final runs of one selection; a selection identical to one already run (same blocks and chain) copies its runs."""
         a = self.a
         seeds = kfold_seeds(a.target)
-        futs = [self.pool.submit(run, a.target, cur, chain, 'none', a.outer, s, a.threads, True, 'kfold', cv_dir(a.target, MODEL, a.outer, s))
-                for s in seeds]
-        for fu in futs:
-            fu.result()
-        done = [s for s in seeds if os.path.exists(os.path.join(cv_dir(a.target, MODEL, a.outer, s), 'metrics.json'))]
-        self.out.update(final_seeds=done, finished=time.strftime('%Y-%m-%dT%H:%M:%S'))
+        twin = done_by.get((cur, chain))
+        for s in seeds:
+            dst = cv_dir(a.target, MODELS[label], a.outer, s)
+            if twin and not os.path.exists(os.path.join(dst, 'metrics.json')):
+                src = cv_dir(a.target, MODELS[twin], a.outer, s)
+                os.makedirs(dst, exist_ok=True)
+                for f in ('metrics.json', 'test_preds.npz', 'log.txt'):
+                    if os.path.exists(os.path.join(src, f)):
+                        shutil.copy2(os.path.join(src, f), os.path.join(dst, f))
+                open(os.path.join(dst, 'source.txt'), 'w').write(f'same blocks and chain as {MODELS[twin]}: {src}\n')
+        if not twin:
+            futs = [self.pool.submit(run, a.target, cur, chain, 'none', a.outer, s, a.threads, True, 'kfold',
+                                     cv_dir(a.target, MODELS[label], a.outer, s)) for s in seeds]
+            for fu in futs:
+                fu.result()
+            done_by[(cur, chain)] = label
+        ok = [s for s in seeds if os.path.exists(os.path.join(cv_dir(a.target, MODELS[label], a.outer, s), 'metrics.json'))]
+        self.out['selections'][label].update(final_seeds=ok, same_as=MODELS[twin] if twin else None)
         self.dump()
-        self.log(f'final runs: seeds {done}')
+        self.log(f'{label}: final runs, seeds {ok}' + (f' (copied from {MODELS[twin]})' if twin else ''))
 
 
 def main():
@@ -168,9 +197,14 @@ def main():
     if a.sub is None:
         a.sub = 4 if ALL_TARGETS[a.target]['dataset'] in ('SEED', 'SEED-V') else 1
     s = Search(a)
-    cur, best = s.blocks()
-    chain = s.chain(cur, best)
-    s.final(cur, chain)
+    sel = s.blocks()
+    done_by = {}
+    for label in ('strict', 'loose', 'all'):
+        cur, best = sel[label]
+        chain = s.chain(label, cur, best)
+        s.final(label, cur, chain, done_by)
+    s.out['finished'] = time.strftime('%Y-%m-%dT%H:%M:%S')
+    s.dump()
 
 
 if __name__ == '__main__':

@@ -17,7 +17,8 @@ from lxml import etree
 
 REPO, FIGS, OUT = sys.argv[1:4]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
-from summary_tables import DATASETS, EXPLAIN, HERE as FOLDS, MLABEL, SHORT, SHORTDEF, Tables, fmt_p, head, na, p_value, ranked  # noqa: E402
+from summary_tables import (CAND, DATASETS, DDTF as DDTF_ALL, EXPLAIN, HERE as FOLDS, MLABEL, MODELS, PDX, SHORT, SHORTDEF, Tables,  # noqa: E402
+                            cheapest_same_rank, flops_grid, fmt_mflops, fmt_p, head, load_flops, na, p_value, ranked)
 
 DATE = '12/03/2026'
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
@@ -165,13 +166,16 @@ def figure(path, width_in=6.3):
 # ---------------- numbers used in the text ----------------
 DDTF = ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi')
 NEW = ('ddtf-gl-shared', 'ddtf-gl-pd')
-N_NET = sum(1 for r in json.load(open(os.path.join(REPO, 'tools/folds/results/runs.json')))
-            if not r['model'].startswith('ddtf') and not (r['dataset'].startswith('STEW') and r['protocol'] == 'kfold'))
+N_NET = sum(1 for r in json.load(open(os.path.join(REPO, 'tools/folds/results/runs.json')))      # K-fold network runs (STEW's are its
+            if not r['model'].startswith('ddtf') and r['protocol'] == 'kfold' and not r['dataset'].startswith('STEW'))  # earlier ones)
 firsts = {ds: ranked(ds, 'kfold', t.res)[0]['model'] for ds in DATASETS}
 n_first_models = len(set(firsts.values()))
 level = [ds for ds in DATASETS if (lambda rk: len(rk) > 1 and (p_value(ds, 'kfold', rk[0], rk[1], t.per_run) or 0) >= 0.05)(ranked(ds, 'kfold', t.res))]
 FIX_FIRST = {ds: max(((m, v[ds]) for m, v in fixed.items() if ds in v), key=lambda kv: kv[1])[0] for ds in DATASETS}
-changed = [ds for ds in DATASETS if not ds.startswith('STEW') and firsts[ds] != FIX_FIRST[ds]]
+# compared among the models with both a fixed-split and a K-fold score (a variant first under K-fold that never ran on the fixed
+# split, as the per-dataset set on SEED-V, is not a change of first place)
+KF_FIRST = {ds: next((r['model'] for r in ranked(ds, 'kfold', t.res) if ds in fixed.get(r['model'], {})), None) for ds in DATASETS}
+changed = [ds for ds in DATASETS if not ds.startswith('STEW') and KF_FIRST[ds] != FIX_FIRST[ds]]
 
 
 def alone(ds, v):
@@ -248,7 +252,9 @@ para(T_TASK, 'The dDTF-GL feature-search settings join the comparison. ',
      'CPU), and the shared set also runs on SEED-V and STEW 3 levels, which the search did not cover.')
 para(T_TASK, 'LOSO on USC CARC. ',
      'ATCNet\'s 78 Sleep-EDF-78 LOSO folds, about three weeks on mcl-server, run as a Slurm job array on CARC Discovery (V100 / P100, '
-     'about 15 h per fold, up to 36 at a time); the other Sleep-EDF-78 networks run on mcl-server2 and ATCNet on SEED / SEED-V on mcl-server.')
+     'about 15 h per fold, up to 36 at a time' + (f'; all 78 done on 12/4, κ {t.res[("SleepEDF", "loso", "bd-atcnet")]["pooled"]["kappa"][0]:.3f}'
+     if (t.res.get(('SleepEDF', 'loso', 'bd-atcnet')) or {}).get('pooled') else '') + '); the other Sleep-EDF-78 networks run on '
+     'mcl-server2 and ATCNet on SEED / SEED-V on mcl-server.')
 para(T_TASK, 'Docs. ', 'SUMMARY.md, README.md, RESULTS.md and the method READMEs rank the new settings with every model; the tables and '
      'figures below are regenerated from the runs (tools/folds).')
 
@@ -280,13 +286,14 @@ lead('dDTF-GL variants.', 'No epochs: each trains on the fold\'s training subjec
 lead('Score.', 'The test predictions of a seed\'s K folds are pooled into one score (every sample predicted once, by a model that never '
      'saw its subject) and averaged over seeds; ranks are among the models with a result; p is a Wilcoxon signed-rank test (two-sided; exact for up to 50 pairs with no ties or zero differences, otherwise the normal approximation with tie correction) over the '
      '(seed, fold) runs. LOSO, where shown: one subject per test fold, seed 0.')
-for k in ('metric', 'seeds', 'strata'):
+for k in ('windows', 'metric', 'seeds', 'strata'):
     lead(EXPLAIN[k][0] + '.', EXPLAIN[k][1][:1].upper() + EXPLAIN[k][1][1:])
-rows = [[MLABEL.get(v, v)] + list(SHORTDEF[v]) for v in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-nested')]
+rows = [[MLABEL.get(v, v)] + list(SHORTDEF[v]) for v in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx',
+                                                       'ddtf-gl-nested', 'ddtf-gl-nested-g0', 'ddtf-gl-nested-all')]
 caption('Table 2. The dDTF-GL variants. All end in the same kind of chain (standardise, optional feature selection, projection features, '
         'XGBoost); they differ in the feature blocks, in how much is chosen per dataset and in which subjects it is chosen on. The 14 '
         'blocks: dDTF-GL+\'s four and ten new ones (wavelet energy, the slow waveform below ~4 Hz, band-power ratios and asymmetry, '
-        'statistics, coherence). The nested variant is running.')
+        'statistics, coherence). The three nested variants are queued on CARC.')
 table(['Variant', 'Feature blocks', 'How the blocks are chosen', 'Chain', 'Chosen on', 'Under K-fold'], rows, [1350, 1550, 1700, 1500, 1500, 1500])
 for k in ('blocks', 'nested'):
     lead(EXPLAIN[k][0] + '.', EXPLAIN[k][1][:1].upper() + EXPLAIN[k][1][1:])
@@ -296,7 +303,7 @@ lead('The ranking.', 'Figure A shows every model\'s rank and score on every sett
      'Table 3 the first two per setting and the best dDTF-GL variant.')
 figure(os.path.join(FIGS, 'fig_ranks.png'), 6.4)
 caption('Figure A. Rank under subject K-fold (setting: Table 1; dDTF-GL variants: Table 2; 1 = best of n, darkest) and score of every model on every setting. bd: braindecode\'s '
-        'implementation. L-SeqSleepNet runs on Sleep-EDF-78 only; the per-dataset sets exist only where the search ran'
+        'implementation. L-SeqSleepNet runs on Sleep-EDF-78 only'
         + ('; still running: ' + ', '.join(pending) if pending else '') + '.')
 rows = []
 for ds in DATASETS:
@@ -323,10 +330,21 @@ lead('Motor imagery: the new blocks lift dDTF-GL from last to the middle.', f'Wi
      f'{rng(min(gain_mi), max(gain_mi), sign="+")} over dDTF-GL+ ({fmt_p(p_mi_plus).replace("p = ", "p ≤ ")}), but stay below the best '
      f'network on both ({fmt_p(p_mi_first).replace("p = ", "p ≤ ")}).')
 lead('Sleep staging still belongs to the sequence models.', f'L-SeqSleepNet (κ {kf("SleepEDF", "lseqsleepnet")}), braindecode\'s '
-     'DeepSleepNet, LaBraM-Base, ATCNet and CBraMod are level at the top; the best dDTF-GL variant, which classifies each 30-s epoch '
-     f'alone, is {ORD[t.rank[("SleepEDF", "kfold", best_ddtf("SleepEDF"))][0]]} ({kf("SleepEDF", best_ddtf("SleepEDF"))}).')
-lead('Foundation models.', f'LaBraM-Base is first on MentalArithmetic and STEW 3-level and in the top three on {lab_top3} of 9 settings; '
-     'CBraMod is first on PhysioNet-MI and last on MentalArithmetic.')
+     'DeepSleepNet, LaBraM-Base, ATCNet and CBraMod are level at the top; the best dDTF-GL variant that classifies each 30-s epoch '
+     f'alone is {ORD[t.rank[("SleepEDF", "kfold", best_ddtf("SleepEDF"))][0]]} ({kf("SleepEDF", best_ddtf("SleepEDF"))})'
+     + (f'; given the neighbouring epochs the networks see, {ORD[t.rank[("SleepEDF", "kfold", "ddtf-gl-pdx")][0]]} '
+        f'({kf("SleepEDF", "ddtf-gl-pdx")}, Table 6).' if score('SleepEDF', 'ddtf-gl-pdx') is not None else '.'))
+def firsts(m):
+    return ' and '.join(SHORT[ds] for ds in DATASETS if t.rank.get((ds, 'kfold', m), (99,))[0] == 1) or 'no setting'
+
+
+def place(ds, m):
+    r, n = t.rank[(ds, 'kfold', m)]
+    return 'last' if r == n else 'second to last' if r == n - 1 else ORD[r]
+
+
+lead('Foundation models.', f'LaBraM-Base is first on {firsts("labram")} and in the top three on {lab_top3} of 9 settings; '
+     f'CBraMod is first on {firsts("cbramod")} and {place("MentalArithmetic", "cbramod")} on MentalArithmetic.')
 
 para(T_SUB, 'The dDTF-GL variants')
 rows = []
@@ -342,18 +360,13 @@ lead('Alone with the other models,', 'each variant is first or level with the fi
      '; '.join(f'{MLABEL[v].replace("dDTF-GL ", "")} {len(alone_level(v))} of {sum(1 for ds in DATASETS if alone(ds, v))}'
                for v in DDTF if any(alone(ds, v) for ds in DATASETS)) +
      ' settings run (p ≥ 0.05 against the first). Every grid is in SUMMARY.md, Section 2.')
-# the user's notes, typed into the report in Word on 2026-12-03 (report_1203_user_notes.xml, their paragraphs verbatim): kept in place
-_notes = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'report_1203_user_notes.xml')
-if os.path.exists(_notes):
-    for _el in etree.parse(_notes).getroot():
-        put(copy.deepcopy(_el))
 gains = {ds: max(score(ds, m) for m in NEW if score(ds, m) is not None) - score(ds, 'ddtf-gl-plus')
          for ds in DATASETS if any(score(ds, m) is not None for m in NEW)}
 up = sorted((g, ds) for ds, g in gains.items() if g > 0.01)[::-1]
 lead('The new blocks help most where dDTF-GL+ was weakest.', 'Best new setting against dDTF-GL+: ' +
      ', '.join(f'{SHORT[ds]} +{g:.3f}' for g, ds in up) + '; elsewhere within ±0.01. Neither new setting uses the dDTF maps themselves: '
-     'the shared set is wavelet energy, the slow waveform, asymmetry and 1-s variance; the per-dataset sets add coherence on STEW 2-class '
-     'and use the maps\' graph summaries on Mumtaz2016.')
+     'the shared set is wavelet energy, the slow waveform, asymmetry and 1-s variance; the per-dataset sets add coherence on both STEW tasks '
+     'and use the maps\' graph summaries on Mumtaz2016 and SEED-V.')
 both = [ds for ds in DATASETS if score(ds, 'ddtf-gl-pd') is not None and score(ds, 'ddtf-gl-shared') is not None]
 diff = {ds: score(ds, 'ddtf-gl-shared') - score(ds, 'ddtf-gl-pd') for ds in both}
 lead('One set for every dataset is nearly enough.', f'The shared set is within 0.01 of the per-dataset sets on '
@@ -362,6 +375,90 @@ lead('One set for every dataset is nearly enough.', f'The shared set is within 0
 lead('A caveat for the comparison.', 'The new settings\' blocks and chains, like dDTF-GL+\'s, were chosen on the fixed splits\' '
      'validation subjects, some of whom are test subjects in these folds, and from 14 candidate blocks; the networks ran with fixed '
      'recipes. A search inside each fold would remove that advantage.')
+
+# the per-dataset set, extended (added 2026-12-04; fs_improve.py): only once every fold of the four datasets is in
+_af = os.path.join(FOLDS, 'results', 'pdx_ablation.json')
+ABL = json.load(open(_af)) if os.path.exists(_af) else {}
+PDX_DONE = all(score(ds, 'ddtf-gl-pdx') is not None for ds in PDX)
+if PDX_DONE:
+    def chosen(ds):
+        cnt = {}
+        for c in ABL[ds]['chosen'].values():
+            cnt[c] = cnt.get(c, 0) + 1
+        return ', '.join(f'{CAND.get(c, c)} ×{n}' for c, n in sorted(cnt.items(), key=lambda kv: -kv[1]))
+
+    def pdx_p(ds):
+        return fmt_p(p_value(ds, 'kfold', t.res[(ds, 'kfold', 'ddtf-gl-pd')], t.res[(ds, 'kfold', 'ddtf-gl-pdx')], t.per_run))
+
+    rows = [[SHORT[ds], f'{kf(ds, "ddtf-gl-pd")} ({rank(ds, "ddtf-gl-pd")})', f'{kf(ds, "ddtf-gl-pdx")} ({rank(ds, "ddtf-gl-pdx")})',
+             f'{score(ds, "ddtf-gl-pdx") - score(ds, "ddtf-gl-pd"):+.3f} ({pdx_p(ds)})'.replace('-', '−'), chosen(ds)] for ds in PDX]
+    caption('Table 6. The per-dataset set, extended (added 2026-12-04), on the four settings where the per-dataset set ranked third or '
+            'lower alone with the other models. Seven candidates per dataset, fixed in advance: the per-dataset set alone or with new raw '
+            'features (entropy / fractal / 1/f numbers per channel; wPLI between channels) or generated ones fitted on the fold\'s '
+            'training subjects (tangent-space and CSP features of the band covariances; Sleep-EDF-78: the ±1 / ±2 neighbouring epochs '
+            'inside the 20-epoch sequence the sleep networks see, HMM smoothing). Each fold chose one by 3-fold cross-validation over its '
+            'non-test subjects; score (rank / n among all models), change and Wilcoxon p against the per-dataset set.')
+    table(['Setting', 'Per-dataset set', 'Extended', 'Change (p)', 'Chosen in the folds'], rows, [1300, 1500, 1500, 1500, 3300])
+    _sl = t.res[('SleepEDF', 'kfold', 'ddtf-gl-pdx')]
+    _top = ranked('SleepEDF', 'kfold', t.res)
+    _lev = [r for r in _top[:_top.index(_sl)] if p_value('SleepEDF', 'kfold', r, _sl, t.per_run) >= 0.05]
+    _below = [r for r in _top[:_top.index(_sl)] if r not in _lev]
+    lead('Sleep-EDF-78: the neighbouring epochs close most of the gap.', f'With the context the networks already had, κ goes from '
+         f'{kf("SleepEDF", "ddtf-gl-pd")} to {kf("SleepEDF", "ddtf-gl-pdx")} ({pdx_p("SleepEDF")}), level with '
+         + (', '.join(MLABEL[r['model']] for r in _lev[:-1]) + ' and ' + MLABEL[_lev[-1]['model']] if len(_lev) > 1 else MLABEL[_lev[0]['model']])
+         + ', and below only '
+         + ', '.join(f'{MLABEL[r["model"]]} ({fmt_p(p_value("SleepEDF", "kfold", r, _sl, t.per_run))})' for r in _below)
+         + f'. HMM smoothing alone reaches {ABL["SleepEDF"]["ablation"]["hmm"]["pooled"]["kappa"]:.3f}: the gap was context, not features.')
+    lead('Motor imagery and MentalArithmetic: no gain.', 'Tangent-space and CSP features, the standard motor-imagery features, score '
+         'below the per-dataset set across subjects on both motor-imagery datasets, and the folds mostly kept the set alone or added the '
+         f'entropy block. On MentalArithmetic the folds split between CSP and tangent space, which score '
+         f'{ABL["MentalArithmetic"]["ablation"]["csp"]["pooled"]["balanced_acc"]:.3f} and '
+         f'{ABL["MentalArithmetic"]["ablation"]["ts"]["pooled"]["balanced_acc"]:.3f} over all folds (ablation, not a selection): with about '
+         'ten subjects per inner group, the choice between close candidates is noise.')
+
+# compute (added 2026-12-06): FLOPs of every model and variant, and the fewest FLOPs at the best dDTF-GL variant's rank
+para(T_SUB, 'Compute: FLOPs per sample')
+hdr, frows = flops_grid(MODELS)
+hdr = [h.replace('Mumtaz2016', 'Mumtaz').replace('MentalArithmetic', 'Arithmetic') for h in hdr]
+caption('Table 7. Inference FLOPs per sample (MFLOPs; a trial or window, a 30-s epoch on Sleep-EDF-78): networks by PyTorch\'s FLOP counter '
+        '(tools/count_flops.py), dDTF-GL\'s maps analytically, the dDTF-GL variants from their own configuration and feature counts '
+        '(tools/flops_gl.py): only the feature types a configuration uses, work shared between them counted once, a used feature type '
+        'counted whole, and the classifier stages on the features left after selection. STEW: 2-class / 3-level where they differ.')
+table(hdr, frows, [1900] + [880] * 7 + [1250])
+_mf = load_flops()
+_var = [_mf(ds, v) for ds in DATASETS for v in ('ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx') if _mf(ds, v) is not None]
+_maps = [x for x in _var if x > 100]
+_rest = [x for x in _var if x <= 100]
+_eeg = [_mf(ds, 'eegnet') for ds in DATASETS if _mf(ds, 'eegnet') is not None]
+_lab = [_mf(ds, 'labram') for ds in DATASETS if _mf(ds, 'labram') is not None]
+lead('The dDTF maps are the only large cost.', f'Without them the feature search\'s variants need {fmt_mflops(min(_rest))}–'
+     f'{fmt_mflops(max(_rest))} MFLOPs per sample (EEGNet {fmt_mflops(min(_eeg))}–{fmt_mflops(max(_eeg))}, LaBraM-Base '
+     f'{fmt_mflops(min(_lab))}–{fmt_mflops(max(_lab))}); where a configuration uses the maps they cost '
+     + ' and '.join(sorted({fmt_mflops(x) for x in _maps}, key=lambda z: float(z.replace(',', '')))) + '.')
+rows, kept, level = [], 0, []
+for ds in DATASETS:
+    bc = cheapest_same_rank(t, ds)
+    if bc is None:
+        continue
+    (rk, n, bv, bs, bf, br), (_, _, cv, cs, cf, cr) = bc
+    if cv == bv:
+        rows.append([SHORT[ds].replace('MentalArithmetic', 'Mental-Arithmetic'), f'{MLABEL[bv].replace("dDTF-GL ", "")} ({rk} / {n})', f'{bs:.3f}', fmt_mflops(bf), 'already the cheapest', '', '', ''])
+        continue
+    pv = p_value(ds, 'kfold', br, cr, t.per_run)
+    kept += 1
+    if pv is not None and pv >= 0.05:
+        level.append(f'{SHORT[ds]} (÷{bf / cf:,.0f})')
+    rows.append([SHORT[ds], f'{MLABEL[bv].replace("dDTF-GL ", "")} ({rk} / {n})', f'{bs:.3f}', fmt_mflops(bf),
+                 f'{MLABEL[cv].replace("dDTF-GL ", "")} ({rk} / {n})', f'{cs:.3f} ({fmt_p(pv)})', fmt_mflops(cf), f'÷{bf / cf:,.0f}'])
+caption('Table 8. Fewer FLOPs at the same rank: for each setting the best dDTF-GL variant (its rank alone with the other methods under '
+        'subject K-fold, then its score) and, among the variants with that same rank, the one with the fewest FLOPs; p: Wilcoxon over '
+        'the (seed, fold) runs against the best variant. Read off the test results: a description, not a selection.')
+table(['Setting', 'Best variant (rank)', 'Score', 'MFLOPs', 'Same rank, fewest FLOPs', 'Score (p)', 'MFLOPs', 'FLOPs'], rows,
+      [1450, 1850, 650, 850, 1800, 1150, 850, 600])
+lead('The rank holds with fewer FLOPs on ' + f'{kept} of 9 settings.', 'The score stays level with the best variant on '
+     + (', '.join(level) if level else 'none') + '; elsewhere the cheaper variant keeps the rank with a lower score. A cost-aware '
+     'choice made inside each fold (the cheapest configuration within the search\'s own 0.005 tolerance of the best inner score) is '
+     'running with the nested search.')
 
 para(T_SUB, 'What changed from the fixed splits')
 figure(os.path.join(FIGS, 'fig_slopes.png'), 6.4)
@@ -376,16 +473,28 @@ para(T_SUB, 'Conclusion')
 para(T_PLAIN, 'Cross-validated over all subjects, no model wins everywhere. With the feature search\'s blocks, the no-network dDTF-GL '
      f'chain is first or level with the first on {len(dd_level)} of 9 settings and leaves the bottom of the motor-imagery tables, while '
      'the sequence models keep sleep staging and the networks keep the first places on motor imagery.')
+if PDX_DONE:
+    para(T_PLAIN, f'Given the neighbouring epochs the sleep networks see, the per-dataset set reaches κ {kf("SleepEDF", "ddtf-gl-pdx")} on '
+         'Sleep-EDF-78, near the sleep models; new channel-wise and covariance features did not help on motor imagery.')
 para(T_PLAIN, 'The comparison still credits the dDTF-GL variants with a search on validation data that the networks did not get; '
      'LOSO and a search inside each fold are next.')
 put(copy.deepcopy(T_TBL_P_AFTER))
 
 # ---------------- IV. plan ----------------
 section('IV. Plan for next week')
-para(T_PLAN, 'Finish LOSO and report it next to K-fold: ATCNet\'s Sleep-EDF-78 folds on CARC (about 12/4), the other networks on '
+para(T_PLAN, 'Finish LOSO and report it next to K-fold: ATCNet\'s Sleep-EDF-78 folds on CARC ('
+     + ('done 12/4' if (t.res.get(('SleepEDF', 'loso', 'bd-atcnet')) or {}).get('pooled') else 'about 12/4') + '), the other networks on '
      'Sleep-EDF-78 and ATCNet on SEED / SEED-V (about 12/6), the new dDTF-GL settings (about 12/5), L-SeqSleepNet on Sleep-EDF-78 after.')
-para(T_PLAN, 'Add the shared set\'s SEED-V and STEW 3-level results as they land (running).')
-para(T_PLAN, 'dDTF-GL: tune inside each K-fold fold, so no configuration sees a test subject.')
+if not PDX_DONE:
+    para(T_PLAN, 'dDTF-GL per-dataset set, extended (running on CARC): new raw features (entropy / fractal / 1/f per channel, wPLI '
+         'between channels) and generated ones (tangent-space and CSP features of the band covariances; Sleep-EDF-78: the neighbouring '
+         'epochs of the 20-epoch sequence the networks see, HMM smoothing), chosen inside each fold, on the four datasets where the '
+         'per-dataset set ranks third or lower.')
+else:
+    para(T_PLAN, 'dDTF-GL: give every variant the neighbouring epochs on Sleep-EDF-78 (the networks\' context); choose the extension '
+         'with repeated inner cross-validation where its candidates are close (MentalArithmetic).')
+para(T_PLAN, 'dDTF-GL: the nested per-dataset search (tuned inside each K-fold fold, so no configuration sees a test subject) on CARC; '
+     'the per-dataset search on SEED-V and STEW 3-level (running).')
 para(T_PLAN, 'Rewrite the review paper\'s results on subject K-fold.')
 
 d.save(OUT)

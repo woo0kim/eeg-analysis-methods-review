@@ -119,7 +119,19 @@ Notes on how the reports relate to the committed code:
   search's motor-imagery set (columns "running" until its runs finish) and each dDTF-GL variant ranked alone with the other
   methods (report Table 5, slide 8; every grid in SUMMARY.md Section 2). Revised again on 2026-12-03 / 04: the K-fold setting of every
   result (report Table 1, slide 3) and what each dDTF-GL variant is and how they differ (report Table 2, slide 4), generated from
-  `tools/folds/summary_tables.py` as in SUMMARY.md Section 2 and methods/ddtf-gl/README.md.
+  `tools/folds/summary_tables.py` as in SUMMARY.md Section 2 and methods/ddtf-gl/README.md. Revised on 2026-12-04 with the
+  motor-imagery set's K-fold runs on all nine settings and the shared set's on SEED-V and STEW 3-level (now first on STEW 3-level,
+  level with LaBraM-Base; eight models first somewhere, 7 of 9 firsts within noise), and the plan: the per-dataset set's extension
+  (new raw and generated features chosen inside each fold, `feature-search/code/fs_improve.py`) and the nested search, both on CARC.
+  Revised again on 2026-12-04 with that extension's results (report Table 6, a new slide 9; the deck now has 12 slides, its base
+  made by duplicating slide 8 with the pptx skill's `add_slide.py`): Sleep-EDF-78 κ 0.701 → 0.738 with the ±2 neighbouring epochs,
+  no gain on motor imagery or MentalArithmetic. Later on 12-04: ATCNet's Sleep-EDF-78 LOSO (CARC, all 78 folds) added, and section I's
+  K-fold run count corrected to K-fold network runs only (668; it had included the LOSO runs). Revised on 2026-12-05: the per-dataset
+  set on SEED-V and STEW 3-level (searched 2026-12-04; now first on SEED, SEED-V and both STEW tasks, clearly on the STEW tasks; six
+  models first somewhere, 6 of 9 firsts within noise) and every network's Sleep-EDF-78 LOSO but L-SeqSleepNet's; the fixed-split
+  "first place changes" count now compares only models with both scores. Revised on 2026-12-06 with compute: inference FLOPs per
+  sample of every model and dDTF-GL variant (report Table 7, slide 10; `tools/count_flops.py`, `tools/flops_gl.py`) and, per setting,
+  the dDTF-GL variant with the fewest FLOPs at the best variant's rank (report Table 8, slide 11); the deck now has 14 slides.
 
 ## Templates
 

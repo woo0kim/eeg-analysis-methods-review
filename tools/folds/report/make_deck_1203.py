@@ -14,7 +14,8 @@ from pptx.util import Inches, Pt
 
 REPO, FIGS, BASE, OUT = sys.argv[1:5]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
-from summary_tables import DATASETS, EXPLAIN, HERE as FOLDS, MLABEL, SHORT, SHORTDEF, Tables, fmt_p, head, na, p_value, ranked  # noqa: E402
+from summary_tables import (CAND, DATASETS, EXPLAIN, HERE as FOLDS, MLABEL, MODELS, PDX, SHORT, SHORTDEF, Tables,  # noqa: E402
+                            cheapest_same_rank, flops_grid, fmt_mflops, fmt_p, head, load_flops, na, p_value, ranked)
 
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
 N_NET = sum(1 for r in json.load(open(os.path.join(REPO, 'tools/folds/results/runs.json')))
@@ -39,6 +40,8 @@ def pbest(ds, m):
 
 prs = Presentation(BASE)
 S = list(prs.slides)
+assert len(S) == 14, ('the base deck has 14 slides since 2026-12-06 (slide 9: the per-dataset set, extended; 10-11: FLOPs), made '
+                      'by duplicating slide 9 with the pptx skill\'s add_slide.py')
 
 
 def shape(slide, name):
@@ -194,7 +197,10 @@ level = [ds for ds in DATASETS if (lambda rk: (p_value(ds, 'kfold', rk[0], rk[1]
 dd_level = [ds for ds in DATASETS if p_first(ds, best_ddtf(ds)) is None or p_first(ds, best_ddtf(ds)) >= 0.05]
 gain_mi = [score(ds, m) - score(ds, 'ddtf-gl-plus') for ds in MI for m in NEW]
 FIX_FIRST = {ds: max(((m, v[ds]) for m, v in fixed.items() if ds in v), key=lambda kv: kv[1])[0] for ds in DATASETS}
-changed = [ds for ds in DATASETS if not ds.startswith('STEW') and firsts[ds] != FIX_FIRST[ds]]
+# compared among the models with both a fixed-split and a K-fold score (a variant first under K-fold that never ran on the fixed
+# split, as the per-dataset set on SEED-V, is not a change of first place)
+KF_FIRST = {ds: next((r['model'] for r in ranked(ds, 'kfold', t.res) if ds in fixed.get(r['model'], {})), None) for ds in DATASETS}
+changed = [ds for ds in DATASETS if not ds.startswith('STEW') and KF_FIRST[ds] != FIX_FIRST[ds]]
 pending = [f'{SHORT[ds]}' for ds in DATASETS if not na('ddtf-gl-shared', ds) and score(ds, 'ddtf-gl-shared') is None]
 stew2 = ranked('STEW-rest', 'kfold', t.res)
 
@@ -212,11 +218,17 @@ set_text(shape(s, 'Title'), 'Status: K-fold complete, LOSO running')
 set_text(shape(s, 'Subtitle'), 'Every model on the same pinned subject folds of all 8 datasets; the new dDTF-GL settings on the same folds and seeds')
 table(s, ['Runs', 'Where', 'Status'],
       [['K-fold, every model', 'mcl-server, mcl-server2', 'complete (12/3)'],
-       ['K-fold, dDTF-GL shared / per-dataset sets', 'mcl-server (CPU)', 'complete on 7 datasets' + (f'; shared set on {", ".join(pending)} running' if pending else '')],
-       ['LOSO, ATCNet on Sleep-EDF-78 (78 folds)', 'USC CARC (Slurm array)', 'about 12/4'],
-       ['LOSO, other networks on Sleep-EDF-78', 'mcl-server2', 'about 12/6'],
+       ['K-fold, dDTF-GL shared / per-dataset / motor-imagery sets', 'mcl-server (CPU)',
+        'complete' + (f'; still running: {", ".join(pending)}' if pending else '')
+        + ('' if all(score(ds, 'ddtf-gl-pd') is not None for ds in ('SEED-V', 'STEW-rating3')) else '; per-dataset search on SEED-V, STEW 3-level running')],
+       ['K-fold, per-dataset set extended; nested search', 'USC CARC (CPU nodes)', 'running'],
+       ['LOSO, ATCNet on Sleep-EDF-78 (78 folds)', 'USC CARC (Slurm array)',
+        'complete (12/4)' if (t.res.get(('SleepEDF', 'loso', 'bd-atcnet')) or {}).get('pooled') else 'about 12/4'],
+       ['LOSO, other networks on Sleep-EDF-78', 'mcl-server2',
+        'complete (12/5)' if all((t.res.get(('SleepEDF', 'loso', m)) or {}).get('pooled') for m in ('eegnet', 'conformer', 'bd-deepsleepnet', 'dgcnn'))
+        else 'about 12/6'],
        ['LOSO, ATCNet on SEED / SEED-V', 'mcl-server', 'about 12/6'],
-       ['LOSO, dDTF-GL shared / per-dataset sets (716 runs)', 'mcl-server (CPU)', 'about 12/5'],
+       ['LOSO, dDTF-GL shared / per-dataset sets (716 runs)', 'mcl-server (CPU)', 'running'],
        ['LOSO, L-SeqSleepNet on Sleep-EDF-78', 'mcl-server', 'after the above'],
        ['LOSO, every other model and dataset', '–', 'complete']],
       [2.9, 1.9, 2.1])
@@ -246,6 +258,8 @@ set_text(shape(s, 'Header'), 'How each model is run')
 set_lead(shape(s, 'Findings'), [
     ('Folds:', 'each subject tested once; 20% of the non-test subjects validate, the rest train. Networks keep the best validation '
      'epoch; dDTF-GL variants have no epochs.'),
+    ('Windows:', 'every model, dDTF-GL included, reads the same samples (STEW 4 s, SEED 1 s, Sleep 30-s epochs, CBraMod\'s trials '
+     'elsewhere); on Sleep-EDF-78 the networks also see neighbouring epochs, dDTF-GL does not.'),
     ('Metric (per dataset, same for every model):', 'balanced accuracy (CBraMod\'s benchmark, SEED); κ on Sleep-EDF-78, whose stages are '
      'very unequal; accuracy on STEW (its pipeline, the dDTF-GL paper).'),
     ('Seeds:', '"0–2" = three runs per fold; "0" = one (Sleep-EDF-78: 10 long folds, seed spread ≤ 0.005 κ); STEW 0–4 (its earlier '
@@ -259,7 +273,8 @@ takeaway(s, 'every K-fold number in this deck comes from these folds, seeds and 
 s = S[3]
 set_text(shape(s, 'Title'), 'The dDTF-GL variants and how they differ')
 set_text(shape(s, 'Subtitle'), 'The same kind of chain (standardise, feature selection, projections, XGBoost); different features and tuning')
-rows = [[MLABEL.get(v, v)] + list(SHORTDEF[v][:4]) for v in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-nested')]
+rows = [[MLABEL.get(v, v)] + list(SHORTDEF[v][:4]) for v in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx', 'ddtf-gl-nested', 'ddtf-gl-nested-g0',
+                                                       'ddtf-gl-nested-all')]
 table(s, ['Variant', 'Feature blocks', 'How chosen', 'Chain', 'Chosen on'], rows, [1.35, 1.6, 1.55, 1.15, 1.25], size=7)
 set_text(shape(s, 'Header'), 'Differences')
 set_lead(shape(s, 'Findings'), [
@@ -282,8 +297,11 @@ picture(s, os.path.join(FIGS, 'fig_ranks.png'))
 set_text(shape(s, 'Header'), 'Findings')
 set_lead(shape(s, 'Findings'), [
     (f'{WORD[len(set(firsts.values()))]} different firsts;', f'on {len(level)} of 9 settings the first is within noise of the second.'),
-    ('The per-dataset set is clearly first on STEW 2-class', f'({score("STEW-rest", "ddtf-gl-pd"):.3f} vs. '
-     f'{score("STEW-rest", stew2[1]["model"]):.3f}, {fmt_p(p_value("STEW-rest", "kfold", stew2[0], stew2[1], t.per_run))}) and first on SEED.'),
+    ('The per-dataset set is first on ' + ', '.join(SHORT[ds] for ds in DATASETS if ranked(ds, 'kfold', t.res)[0]['model'] == 'ddtf-gl-pd') + ',',
+     'clearly on STEW 2-class (' + f'{score("STEW-rest", "ddtf-gl-pd"):.3f} vs. {score("STEW-rest", stew2[1]["model"]):.3f}, '
+     f'{fmt_p(p_value("STEW-rest", "kfold", stew2[0], stew2[1], t.per_run))}) and STEW 3-level ({score("STEW-rating3", "ddtf-gl-pd"):.3f} vs. '
+     f'{score("STEW-rating3", ranked("STEW-rating3", "kfold", t.res)[1]["model"]):.3f}, '
+     f'{fmt_p(p_value("STEW-rating3", "kfold", *ranked("STEW-rating3", "kfold", t.res)[:2], t.per_run))}).'),
     ('Motor imagery:', f'the new settings reach {rng(min(score(MI[0], m) for m in NEW), max(score(MI[0], m) for m in NEW))} and '
      f'{rng(min(score(MI[1], m) for m in NEW), max(score(MI[1], m) for m in NEW))}, from last to the middle; still below the best network.'),
     ('Sleep-EDF-78:', 'L-SeqSleepNet first, four more models level with it.')])
@@ -338,12 +356,110 @@ set_lead(shape(s, 'Findings'), [
      f'{sum(1 for ds in DATASETS if alone(ds, v))}' for v in DDTF if any(alone(ds, v) for ds in DATASETS)) + '.'),
     ('Gains over dDTF-GL+:', ', '.join(f'{SHORT[ds]} +{g:.2f}' for g, ds in up) + '; elsewhere within ±0.01.'),
     ('Not the dDTF maps:', 'the shared set is wavelet energy, the slow waveform, asymmetry and 1-s variance; the per-dataset sets add '
-     'coherence on STEW 2-class and the maps\' graph summaries on Mumtaz2016.'),
+     'coherence on both STEW tasks and the maps\' graph summaries on Mumtaz2016 and SEED-V.'),
     ('Caveat:', 'blocks and chains chosen on the fixed splits\' validation subjects, from 14 candidates; the networks ran fixed recipes.')])
 takeaway(s, 'the features decide: the dDTF maps lead on Mumtaz2016, coherence helps on STEW, band power and waveform elsewhere.')
 
-# 9 LOSO so far
+# 9 the per-dataset set, extended (added 2026-12-04, fs_improve.py)
 s = S[8]
+_af = os.path.join(FOLDS, 'results', 'pdx_ablation.json')
+ABL = json.load(open(_af)) if os.path.exists(_af) else {}
+PDX_DONE = all(score(ds, 'ddtf-gl-pdx') is not None for ds in PDX)
+set_text(shape(s, 'Title'), 'The per-dataset set, extended')
+set_text(shape(s, 'Subtitle'), 'Where it ranked third or lower: 7 fixed candidates, one chosen in each fold by inner CV on non-test subjects')
+if PDX_DONE:
+    def _chosen(ds):
+        cnt = {}
+        for c in ABL[ds]['chosen'].values():
+            cnt[c] = cnt.get(c, 0) + 1
+        return ', '.join(f'{CAND.get(c, c).replace("per-dataset set alone", "set alone")} ×{n}' for c, n in sorted(cnt.items(), key=lambda kv: -kv[1]))
+    rows = [[SHORT[ds], f'{score(ds, "ddtf-gl-pd"):.3f}', f'{score(ds, "ddtf-gl-pdx"):.3f}',
+             (f'{score(ds, "ddtf-gl-pdx") - score(ds, "ddtf-gl-pd"):+.3f} ('.replace('-', '−')
+              + fmt_p(p_value(ds, 'kfold', t.res[(ds, 'kfold', 'ddtf-gl-pd')], t.res[(ds, 'kfold', 'ddtf-gl-pdx')], t.per_run)) + ')'),
+             _chosen(ds)] for ds in PDX]
+    table(s, ['Setting', 'Per-dataset set', 'Extended', 'Change (p)', 'Chosen in the folds'], rows, [1.2, 1.0, 0.9, 1.1, 2.0], size=7.5)
+    _sl = t.res[('SleepEDF', 'kfold', 'ddtf-gl-pdx')]
+    _top = ranked('SleepEDF', 'kfold', t.res)
+    _above = _top[:_top.index(_sl)]
+    _lev = [MLABEL[r['model']] for r in _above if p_value('SleepEDF', 'kfold', r, _sl, t.per_run) >= 0.05]
+    _blw = [r for r in _above if MLABEL[r['model']] not in _lev]
+    set_text(shape(s, 'Header'), 'What it shows')
+    set_lead(shape(s, 'Findings'), [
+        ('Candidates:', 'the set alone, or with new raw features (entropy / fractal / 1/f; wPLI) or generated ones fitted on the fold\'s '
+         'training subjects (tangent space, CSP; sleep: ±1 / ±2 neighbouring epochs in the 20-epoch sequence, HMM).'),
+        ('Sleep-EDF-78:', f'every fold chose the ±2-epoch context: κ {score("SleepEDF", "ddtf-gl-pd"):.3f} → {score("SleepEDF", "ddtf-gl-pdx"):.3f}, '
+         f'level with {", ".join(_lev[:-1]) + " and " + _lev[-1] if len(_lev) > 1 else _lev[0]}; below only ' + ', '.join(f'{MLABEL[r["model"]]} ({fmt_p(p_value("SleepEDF", "kfold", r, _sl, t.per_run))})' for r in _blw) + '.'),
+        ('Motor imagery:', 'no gain; tangent space and CSP score below the set alone across subjects.'),
+        ('MentalArithmetic:', f'folds split between CSP ({ABL["MentalArithmetic"]["ablation"]["csp"]["pooled"]["balanced_acc"]:.3f} over all '
+         f'folds) and tangent space ({ABL["MentalArithmetic"]["ablation"]["ts"]["pooled"]["balanced_acc"]:.3f}): selection noise with '
+         '~10 subjects per inner group (ablation scores, not a selection).')])
+    takeaway(s, 'on sleep the gap to the networks was context, not features; new features did not help motor imagery.')
+else:
+    set_text(shape(s, 'Header'), 'Status')
+    set_lead(shape(s, 'Findings'), [('Running on CARC:', 'results enter this slide when every fold is in.')])
+    takeaway(s, 'the extension is chosen inside each fold, so no test subject steers it.')
+s.notes_slide.notes_text_frame.text = ('The per-dataset set, extended (model ddtf-gl-pdx, methods/ddtf-gl/experiments/feature-search/code/'
+                                       'fs_improve.py). Scores: subject K-fold, pooled over folds, mean over seeds; p: Wilcoxon over the '
+                                       '(seed, fold) runs against the per-dataset set. Full ablation: SUMMARY.md.')
+
+# 10 FLOPs per sample (added 2026-12-06)
+s = S[9]
+set_text(shape(s, 'Title'), 'Compute: inference FLOPs per sample')
+set_text(shape(s, 'Subtitle'), 'MFLOPs per trial or window (Sleep-EDF-78: per 30-s epoch); dDTF-GL variants counted on the features they use')
+hdr, frows = flops_grid(MODELS)
+hdr = [h.replace('STEW (2-class / 3-level)', 'STEW 2 / 3').replace('MentalArithmetic', 'Arithmetic').replace('Mumtaz2016', 'Mumtaz').replace('Sleep-EDF-78', 'Sleep-EDF') for h in hdr]
+frows = [[r[0].replace('dDTF-GL per-dataset set, extended', 'dDTF-GL per-dataset, ext.')] + r[1:] for r in frows]
+table(s, hdr, frows, [1.65] + [0.62] * 7 + [0.72], size=6.5, y=1.15)
+_mf = load_flops()
+_var = [_mf(ds, v) for ds in DATASETS for v in ('ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx') if _mf(ds, v) is not None]
+_rest = [x for x in _var if x <= 100]
+_eeg = [_mf(ds, 'eegnet') for ds in DATASETS if _mf(ds, 'eegnet') is not None]
+_lab = [_mf(ds, 'labram') for ds in DATASETS if _mf(ds, 'labram') is not None]
+set_text(shape(s, 'Header'), 'What it shows')
+set_lead(shape(s, 'Findings'), [
+    ('Counted on what is used:', 'only the feature types a configuration uses, shared work once; the classifier on the selected features.'),
+    ('The dDTF maps are the only large cost:', f'without them the variants need {fmt_mflops(min(_rest))}–{fmt_mflops(max(_rest))} MFLOPs '
+     f'(EEGNet {fmt_mflops(min(_eeg))}–{fmt_mflops(max(_eeg))}, LaBraM-Base {fmt_mflops(min(_lab))}–{fmt_mflops(max(_lab))}).'),
+    ('Next largest:', 'the RBF SVM projection of the BCI-IV-2a and STEW per-dataset sets (an upper bound).')])
+takeaway(s, 'without the dDTF maps the no-network chain is cheaper than every network but DGCNN.')
+s.notes_slide.notes_text_frame.text = ('FLOPs: tools/count_flops.py (networks, dDTF-GL, dDTF-GL+) and tools/flops_gl.py (the feature search\'s '
+                                       'variants, from their K-fold runs). A used feature type is counted whole.')
+
+# 11 fewer FLOPs at the same rank (added 2026-12-06)
+s = S[10]
+set_text(shape(s, 'Title'), 'Fewer FLOPs at the same rank')
+set_text(shape(s, 'Subtitle'), 'Best dDTF-GL variant (rank alone with the other methods) and the cheapest variant with that same rank')
+rows, kept, level = [], 0, []
+for ds in DATASETS:
+    bc = cheapest_same_rank(t, ds)
+    if bc is None:
+        continue
+    (rk, n, bv, bs, bf, br), (_, _, cv, cs, cf, cr) = bc
+    short = lambda m: MLABEL[m].replace('dDTF-GL per-dataset set, extended', 'per-dataset, ext.').replace('dDTF-GL ', '')
+    if cv == bv:
+        rows.append([SHORT[ds], f'{short(bv)} ({rk})', fmt_mflops(bf), 'already the cheapest', '', '', ''])
+        continue
+    pv = p_value(ds, 'kfold', br, cr, t.per_run)
+    kept += 1
+    if pv is not None and pv >= 0.05:
+        level.append(SHORT[ds])
+    rows.append([SHORT[ds], f'{short(bv)} ({rk})', fmt_mflops(bf), f'{short(cv)} ({rk})', f'{cs - bs:+.3f} ({fmt_p(pv)})'.replace('-', '−'),
+                 fmt_mflops(cf), f'÷{bf / cf:,.0f}'])
+table(s, ['Setting', 'Best variant (rank)', 'MFLOPs', 'Same rank, fewest FLOPs', 'Score Δ (p)', 'MFLOPs', 'FLOPs'], rows,
+      [1.0, 1.55, 0.55, 1.5, 1.05, 0.55, 0.45], size=6.5, y=1.15)
+set_text(shape(s, 'Header'), 'What it shows')
+set_lead(shape(s, 'Findings'), [
+    (f'Rank kept with fewer FLOPs on {kept} of 9:', 'score level with the best on ' + (', '.join(level) if level else 'none')
+     + '; elsewhere the rank holds with a lower score.'),
+    ('Largest saving:', 'dropping the dDTF maps (Mumtaz2016, SEED-V).'),
+    ('A description, not a selection:', 'read off the test results; the cost-aware choice inside each fold (cheapest within the '
+     'search\'s 0.005 tolerance) runs with the nested search.')])
+takeaway(s, 'the rank rarely needs the expensive configuration.')
+s.notes_slide.notes_text_frame.text = ('Same rank = the same rank alone with the other methods under subject K-fold. Score Δ: cheaper minus '
+                                       'best variant; p: Wilcoxon over the (seed, fold) runs.')
+
+# 12 LOSO so far
+s = S[11]
 set_text(shape(s, 'Title'), 'LOSO so far, next to K-fold')
 set_text(shape(s, 'Subtitle'), 'Score (rank / n among the models done); LOSO for the new settings and several networks still running')
 rows = []
@@ -359,20 +475,24 @@ set_lead(shape(s, 'Findings'), [
     ('Next:', 'the new settings\' LOSO (716 runs) and the remaining networks, then both protocols side by side.')])
 takeaway(s, 'K-fold is the protocol; LOSO is reported next to it as it completes.')
 
-# 10 conclusion
-s = S[9]
+# 13 conclusion
+s = S[12]
 set_text(shape(s, 'Subtitle'), 'Subject K-fold complete; the dDTF-GL feature-search settings ranked with every model; LOSO under way')
 finds = [sh for sh in s.shapes if sh.name.startswith('Findings')]
 set_lead(finds[0], [
     ('Comparison:', 'cross-validated over all subjects, no model wins everywhere; most first places are within noise of the second.'),
     ('dDTF-GL:', f'with the feature search\'s blocks the no-network chain is first or level with the first on {len(dd_level)} of 9 settings, '
      'clearly first on STEW 2-class, and leaves the bottom of the motor-imagery tables.'),
-    ('Still the networks\':', 'motor imagery (EEG Conformer, CBraMod) and sleep staging (L-SeqSleepNet, with four models level).'),
+    ('Still the networks\':', 'motor imagery (EEG Conformer, CBraMod) and sleep staging (L-SeqSleepNet, with four models level'
+     + (f'; the per-dataset set given the same context, κ {score("SleepEDF", "ddtf-gl-pdx"):.3f}, is level with all but L-SeqSleepNet' if PDX_DONE else '')
+     + ').'),
     ('Fairness:', 'the dDTF-GL variants had a search on validation data that the networks did not.')])
 set_lead(finds[1], [
     ('LOSO:', 'finish (about 12/4–12/6) and report it next to K-fold.'),
-    ('Shared set:', 'its SEED-V and STEW 3-level runs (running).'),
-    ('dDTF-GL:', 'tune inside each K-fold fold, so no configuration sees a test subject.'),
+    (('Sleep context:', 'give every dDTF-GL variant the neighbouring epochs the networks see.') if PDX_DONE else
+     ('Per-dataset set, extended:', 'new raw (entropy, wPLI) and generated features (tangent space, CSP; sleep: neighbouring epochs, '
+      'HMM), chosen inside each fold, where it ranks third or lower (running on CARC).')),
+    ('dDTF-GL:', 'the nested search (tuned inside each K-fold fold, so no configuration sees a test subject) on CARC.'),
     ('Paper:', 'rewrite the review\'s results on subject K-fold.')])
 takeaway(s, 'searched features make the no-network chain competitive on state tasks; the search itself must move inside the folds.')
 prs.save(OUT)

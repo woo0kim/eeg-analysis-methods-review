@@ -1,6 +1,6 @@
 # Summary of results
 
-Everything validated so far, as of 2026-12-03: 5 methods (EEG Conformer, CBraMod, LaBraM, ATCNet, DGCNN), 2 sleep-staging
+Everything validated so far, as of 2026-12-05: 5 methods (EEG Conformer, CBraMod, LaBraM, ATCNet, DGCNN), 2 sleep-staging
 methods (DeepSleepNet, L-SeqSleepNet), 1 method without a neural network (dDTF-GL: connectivity maps, feature selection and
 XGBoost; a USC manuscript, run on every dataset, and a tuned version of it, dDTF-GL+), 1 baseline added by us (EEGNet), 8 datasets
 with every model on one pipeline per dataset, braindecode's implementations re-run in the same pipelines (Section 6), model size and
@@ -26,11 +26,11 @@ each method's own paper protocol, marked as subject-dependent.
 
 | Method | What we ran | Verdict | Key numbers |
 |---|---|---|---|
-| All models, subject K-fold (the protocol since 2026-11-29) | Every model through each dataset's shared pipeline on the same pinned subject folds of all 8 datasets, seeds 0–2; LOSO alongside ([tools/folds](tools/folds)) | No model is first on more than two of the nine settings. The first place changes on five of the seven datasets that had a fixed split, mostly between models within noise of each other; the one clear fixed-split lead, DGCNN on Mumtaz2016, does not survive | first: EEG Conformer (BCI-IV-2a), CBraMod (PhysioNet-MI), dDTF-GL (Mumtaz2016), LaBraM-Base (MentalArithmetic, STEW 3-level), L-SeqSleepNet (Sleep-EDF-78), dDTF-GL's per-dataset set (SEED, STEW 2-class), dDTF-GL+ (SEED-V); the first place is within noise of the second on 6 of 9 |
-| [dDTF-GL](methods/ddtf-gl) and its tuned versions (no network) | Our implementation of the paper's method; dDTF-GL+ (its blocks and chain tuned on validation data); the [feature search](methods/ddtf-gl/experiments/feature-search)'s shared set (one block set for every dataset) and per-dataset sets; every dataset under K-fold and LOSO ([subject-cv](methods/ddtf-gl/experiments/subject-cv)); the paper's own STEW settings | Under K-fold a dDTF-GL variant is first or level with the first on six of nine settings (the state tasks: workload, emotion, depression, stress); with the feature search's blocks it leaves the bottom of the motor-imagery tables but stays below the best network. The score barely depends on the protocol (dDTF-GL, dDTF-GL+). Its subject-independent paper number reproduces, its claim of the best model does not (its own setting) | K-fold: per-dataset set STEW 2-class 0.874 (1st, p < 0.001) and SEED 0.551 (1st); shared set MentalArithmetic 0.663 (2nd, p = 0.98 to the 1st); dDTF-GL Mumtaz2016 0.871 (1st); motor imagery 0.50 / 0.60 (5th / 3rd of 11); Sleep-EDF κ 0.701 (6th of 12); paper's SI setting 0.774 vs. 0.766 |
-| [CBraMod](methods/cbramod) | Released code and weights, its 4 public datasets on its own splits (its paper's protocol), then every dataset under K-fold | Its paper's numbers do not reproduce (all 12 metrics below, 9 significantly). Under K-fold first on PhysioNet-MI, last on MentalArithmetic | K-fold: PhysioNet-MI 0.613 (1st), Sleep-EDF κ 0.731 (5th of 12, level with the 1st), MentalArithmetic 0.598 (11th); paper protocol −0.015 (PhysioNet-MI) to −0.137 (MentalArithmetic) |
-| [LaBraM-Base](methods/labram) | Released code and weights; CBraMod's splits, seeds and scoring; every dataset under K-fold | Reproduces the CBraMod paper's LaBraM-Base numbers on 10 of 12 metrics (its own TUAB/TUEV protocol needs TUH access). The steadiest network under K-fold | K-fold: first on MentalArithmetic (0.665) and STEW 3-level (0.567), third on Sleep-EDF κ (0.743) and STEW 2-class (0.818) |
-| [EEG Conformer](methods/eeg-conformer) | Its paper's within-subject protocols (BCI-IV-2a, SEED) with the released code; every dataset under K-fold | Its paper's numbers reproduce only under its test-set selection; under K-fold first on BCI-IV-2a, lower half elsewhere | BCI-IV-2a session T → E 78.72 vs. 78.66% (70.01% with a validation split); K-fold BCI-IV-2a 0.550 (1st), Mumtaz2016 0.748 (11th) |
+| All models, subject K-fold (the protocol since 2026-11-29) | Every model through each dataset's shared pipeline on the same pinned subject folds of all 8 datasets, seeds 0–2; LOSO alongside ([tools/folds](tools/folds)) | dDTF-GL's per-dataset set is first on four of the nine settings (SEED, SEED-V, both STEW tasks), no other model on more than one. The first place changes on five of the seven datasets that had a fixed split, mostly between models within noise of each other; the one clear fixed-split lead, DGCNN on Mumtaz2016, does not survive | first: EEG Conformer (BCI-IV-2a), CBraMod (PhysioNet-MI), dDTF-GL (Mumtaz2016), LaBraM-Base (MentalArithmetic), L-SeqSleepNet (Sleep-EDF-78), dDTF-GL's per-dataset set (SEED, SEED-V, STEW 2-class, STEW 3-level); the first place is within noise of the second on 6 of 9 |
+| [dDTF-GL](methods/ddtf-gl) and its tuned versions (no network) | Our implementation of the paper's method; dDTF-GL+ (its blocks and chain tuned on validation data); the [feature search](methods/ddtf-gl/experiments/feature-search)'s shared set (one block set for every dataset) and per-dataset sets; every dataset under K-fold and LOSO ([subject-cv](methods/ddtf-gl/experiments/subject-cv)); the paper's own STEW settings | Under K-fold a dDTF-GL variant is first or level with the first on six of nine settings (the state tasks: workload, emotion, depression, stress); with the feature search's blocks it leaves the bottom of the motor-imagery tables but stays below the best network; given the neighbouring epochs the sleep networks see, it is level with all of them on Sleep-EDF-78 but L-SeqSleepNet. The score barely depends on the protocol (dDTF-GL, dDTF-GL+). Its subject-independent paper number reproduces, its claim of the best model does not (its own setting) | K-fold: per-dataset set STEW 2-class 0.874 and STEW 3-level 0.614 (1st, p < 0.001), SEED 0.551 and SEED-V 0.289 (1st, level); shared set MentalArithmetic 0.663 (2nd, p = 0.98 to the 1st); dDTF-GL Mumtaz2016 0.871 (1st); motor imagery 0.50 / 0.60 (5th / 3rd of 13); Sleep-EDF κ 0.738 with the ±2 neighbouring epochs (5th of 14; 0.701 without); paper's SI setting 0.774 vs. 0.766 |
+| [CBraMod](methods/cbramod) | Released code and weights, its 4 public datasets on its own splits (its paper's protocol), then every dataset under K-fold | Its paper's numbers do not reproduce (all 12 metrics below, 9 significantly). Under K-fold first on PhysioNet-MI, last on MentalArithmetic | K-fold: PhysioNet-MI 0.613 (1st), Sleep-EDF κ 0.731 (6th of 14, level with the 1st), MentalArithmetic 0.598 (12th of 13); paper protocol −0.015 (PhysioNet-MI) to −0.137 (MentalArithmetic) |
+| [LaBraM-Base](methods/labram) | Released code and weights; CBraMod's splits, seeds and scoring; every dataset under K-fold | Reproduces the CBraMod paper's LaBraM-Base numbers on 10 of 12 metrics (its own TUAB/TUEV protocol needs TUH access). The steadiest network under K-fold | K-fold: first on MentalArithmetic (0.665), third on Sleep-EDF κ (0.743) and STEW 2-class (0.818), fourth on STEW 3-level (0.567) |
+| [EEG Conformer](methods/eeg-conformer) | Its paper's within-subject protocols (BCI-IV-2a, SEED) with the released code; every dataset under K-fold | Its paper's numbers reproduce only under its test-set selection; under K-fold first on BCI-IV-2a, lower half elsewhere | BCI-IV-2a session T → E 78.72 vs. 78.66% (70.01% with a validation split); K-fold BCI-IV-2a 0.550 (1st), Mumtaz2016 0.748 (last) |
 | [ATCNet](methods/atcnet) | Authors' code, BCI-IV-2a within-subject and LOSO (its paper's protocols); braindecode's `ATCNet` under K-fold | Its LOSO number is checkpointed on the held-out subject (−8.8 pp with a validation split). Under K-fold second on both motor-imagery datasets | LOSO 69.06% vs. 70.97% (60.23% with a validation split); K-fold second on BCI-IV-2a (0.535) and PhysioNet-MI (0.604), third on MentalArithmetic (0.660), fourth on Sleep-EDF κ (0.741) |
 | [EEGNet](methods/eegnet) (baseline) | Its own paper's protocols (new, [bciciv2a-paper-protocol](methods/eegnet/experiments/bciciv2a-paper-protocol)); our PyTorch EEGNet-8,2 in every shared pipeline under K-fold | Its paper reproduces, within and across subjects, once its within-subject blocks are cut from both sessions. Under K-fold third on BCI-IV-2a, last on STEW | own protocols: within 0.683 vs. ~0.68, cross 0.394 vs. ~0.40 (read off the paper's figures); K-fold BCI-IV-2a 0.526 (3rd, level with the 1st, p = 0.16) |
 | [DeepSleepNet](methods/deepsleepnet), [L-SeqSleepNet](methods/l-seqsleepnet) (sleep) | Released code on Sleep-EDF-20 with the papers' protocols; braindecode's DeepSleepNet and L-SeqSleepNet's released code under K-fold | Both papers reproduce; under K-fold L-SeqSleepNet is first on Sleep-EDF-78, level with braindecode's DeepSleepNet | DeepSleepNet 81.81% vs. 82.0 (κ 0.754 vs. 0.76); L-SeqSleepNet 86.11% vs. 86.3 (κ 0.811 vs. 0.813); K-fold κ: L-SeqSleepNet 0.750, DeepSleepNet (bd) 0.747 (p = 0.38) |
@@ -61,6 +61,7 @@ Every K-fold result in this section (and in Section 3's rank grid) comes from th
 - **dDTF-GL variants:** no epochs: each trains on the fold's training subjects with its configuration (table above); the validation subjects are only scored, except for the nested variant, which chooses its configuration by cross-validation over them and the training subjects.
 - **Score:** the test predictions of a seed's K folds pooled into one score (every sample predicted once, by a model that never saw its subject), mean ± SD over seeds; rank among the models with a result; Wilcoxon signed-rank test (two-sided; exact for up to 50 pairs with no ties or zero differences, otherwise the normal approximation with tie correction) over the (seed, fold) runs both models have (none below 6 pairs).
 - **LOSO** (where shown): the same, one subject per test fold, seed 0, tests over subjects.
+- **Windows:** every model, dDTF-GL included, reads the same samples of a dataset: CBraMod's trials / windows at 200 Hz (BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic), 1-s samples (SEED, SEED-V), 30-s epochs (Sleep-EDF-78), 4-s windows (STEW; 128 Hz, the foundation models the same windows at 200 Hz). dDTF-GL's 6-s STEW windows appear only in its paper's protocol. On Sleep-EDF-78 the networks also see 20 neighbouring epochs (L-SeqSleepNet 200); the dDTF-GL variants classify each epoch alone.
 - **Metric (per dataset; every model on a dataset uses the same one):** balanced accuracy (the mean recall over classes; chance = 1 / classes) on BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, SEED and SEED-V, as CBraMod's benchmark reports it; Cohen's κ on Sleep-EDF-78, the sleep-staging standard, because the sleep stages are very unequal in size and κ discounts chance agreement; accuracy on STEW, as its pipeline and the dDTF-GL paper report it. Every run also has the other metrics (RESULTS.md).
 - **Seeds:** "0–2" means seeds 0, 1 and 2 (each fold trained three times); "0" means seed 0 only (one run per fold). Three seeds, because K-fold already trains every model K times per seed and the folds are the main repetition; one on Sleep-EDF-78 (10 folds of up to a day each; its seed-to-seed spread on the fixed split was 0.001–0.005 κ); five on STEW, whose K-fold runs are the earlier STEW experiments' runs on the same 7 folds, made with seeds 0–4.
 - **Strata:** subjects are dealt into folds so that one property is balanced across folds: Mumtaz2016 by class (each subject is a patient or a control, so every test fold has both), Sleep-EDF-78 by age (subjects of 25–101 years; sleep changes with age). "–": no stratification.
@@ -79,9 +80,12 @@ validation subjects, and are run unchanged in every K-fold fold; only the nested
 | **dDTF-GL** | the paper (Cao, Li & Kuo), our implementation (methods/ddtf-gl/code/gl.py) | dDTF connectivity maps: 5 bands × C × C per window | none: the paper's | standardise → DFT selection keeps 50% → AXB → LNT projection features → XGBoost (depth 3, 500 trees, lr 0.1) | nothing is chosen | the same configuration on every dataset and fold |
 | **dDTF-GL+** | feature-tuning (2026-11-20) | its 4 blocks: dDTF maps; their graph summaries (out- / in-strength, net and self flow); band power over the window; band power per 1-s segment | per dataset: the best of 6 preset combinations of the 4 blocks | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate) | the fixed splits' validation subjects of that dataset | the fixed-split choice, run unchanged in every fold (some fixed-split validation subjects are K-fold test subjects) |
 | **dDTF-GL shared set** | feature-search (2026-11-29) | from 14 (dDTF-GL+'s 4 blocks and 10 new ones: wavelet sub-band energy (wav) and per segment (wavt), the slow waveform below ~4 Hz (wava), band-power ratios (ratio), 1-s band power relative to the window (rtime), left–right asymmetry (asym), statistics (stat) and per 1-s segment (statt), coherence (coh), imaginary coherency (icoh)): wav + wava + asym + statt | one set for every dataset: greedy forward selection on the mean validation score over seven datasets | standardise → all features (no DFT selection, no AXB) → LNT → XGBoost (depth 3, 500 trees, lr 0.1) | the fixed splits' validation subjects of seven datasets | the same configuration on every dataset and fold |
-| **dDTF-GL per-dataset set** | feature-search (2026-11-30): dDTF-GL+'s per-dataset tuning, extended to the 14 blocks | from the same 14; 1–3 per dataset (e.g. STEW 2-class wav + coh, SEED wav + stat, BCI-IV-2a wava + rtime + asym) | per dataset: greedy forward selection (a block is added while it raises the validation score by ≥ 0.005) | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate) | the fixed splits' validation subjects of that dataset | the fixed-split choice, run unchanged in every fold; SEED-V and STEW 3-level: search running |
+| **dDTF-GL per-dataset set** | feature-search (2026-11-30): dDTF-GL+'s per-dataset tuning, extended to the 14 blocks | from the same 14; 1–3 per dataset (e.g. STEW 2-class wav + coh, SEED wav + stat, BCI-IV-2a wava + rtime + asym) | per dataset: greedy forward selection (a block is added while it raises the validation score by ≥ 0.005) | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate) | the fixed splits' validation subjects of that dataset | the fixed-split choice, run unchanged in every fold (SEED-V and STEW 3-level: searched 2026-12-04 on their fixed splits) |
 | **dDTF-GL motor-imagery set** | feature-search (2026-11-29) | wava + rtime + asym | greedy forward selection on the two motor-imagery datasets' validation scores | standardise → all features (no DFT selection, no AXB) → LNT → XGBoost (depth 3, 500 trees, lr 0.1) | the fixed splits' validation subjects of BCI-IV-2a and PhysioNet-MI | the same configuration on every dataset and fold |
 | **dDTF-GL+ per dataset, nested** | feature-search, nested (2026-12-04) | from the same 14 | per dataset and per K-fold fold: the per-dataset set's greedy search and chain stages, scored by 3-fold cross-validation over the fold's own training and validation subjects | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | a configuration of its own in every fold; no test subject is used to choose |
+| **dDTF-GL+ per dataset, nested, no threshold** | feature-search, nested (2026-12-04) | from the same 14 | as the nested variant, but blocks are added while they raise the inner score at all (no 0.005 threshold; up to 7 blocks) | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | a configuration of its own in every fold; tests whether more blocks help |
+| **dDTF-GL+ all blocks, nested** | feature-search, nested (2026-12-04) | every block the dataset has (up to 14) | no block selection; the chain stages (including how many individual features DFT keeps) are tuned inside each fold | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | a chain of its own in every fold; tests whether all features beat a selection |
+| **dDTF-GL per-dataset set, extended** | feature-search, extension (2026-12-04) | the per-dataset set's, plus at most: raw entropy / fractal / 1/f numbers per channel (ent) and phase coupling of every channel pair (wpli); generated tangent-space and CSP features of the band covariances (fitted on the fold's training subjects); Sleep-EDF-78: the neighbouring epochs inside the 20-epoch sequence the networks see, and HMM smoothing | one of 7 candidates fixed in advance (the per-dataset set alone or with these additions), per fold, by 3-fold inner cross-validation | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate) (the per-dataset set's) | only the fold's non-test subjects | its own choice in every fold; run where the per-dataset set ranked third or lower: BCI-IV-2a, PhysioNet-MI, MentalArithmetic, Sleep-EDF-78 |
 
 - **Blocks (feature types):** a block is one type of feature, computed the same way for every channel, band or 1-s segment, so it gives many numbers (features) per EEG window: on BCI-IV-2a's 21 channels, band power over the window is 210 numbers, wavelet energy 378, coherence 1,050, the dDTF maps 2,205. A variant's input is its blocks joined together. The choice is made at two levels: the searches add or drop whole blocks (all of a feature type or none); inside the chain, the DFT step can then keep only the most discriminant individual numbers (dDTF-GL keeps 50%). dDTF-GL+ chooses from 4: the dDTF connectivity maps, their graph summaries, band power over the window, and band power per 1-s segment. The feature search's pool of 14 adds 10: wav (wavelet sub-band energy), wavt (wavelet energy per segment), wava (the slow waveform below ~4 Hz), ratio (band-power ratios), rtime (1-s band power relative to the window), asym (left–right asymmetry), stat (statistics: variance, skewness, kurtosis, Hjorth parameters, line length…), statt (statistics per 1-s segment), coh (coherence between channel pairs), icoh (imaginary coherency). "1–3 of 14": the per-dataset search kept one to three blocks per dataset (Mumtaz2016: graph; STEW 2-class: wav + coh; BCI-IV-2a: wava + rtime + asym).
 - **Nested:** the per-dataset search (blocks from the 14, then the chain) repeated inside every K-fold fold: the configuration is chosen by 3-fold cross-validation over that fold's training and validation subjects only, then trained on the fold's training subjects and tested on its test subjects. The selection loop sits inside the evaluation loop, so no configuration is chosen with a subject it is tested on; the other tuned variants were chosen once, on the fixed splits.
@@ -99,36 +103,38 @@ feature search's two dDTF-GL settings: `methods/ddtf-gl/experiments/feature-sear
 <!-- folds:overview -->
 | Group | Model | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Foundation | LaBraM-Base | 0.4950 (7 / 11) | 0.5963 (5 / 11) | 0.8227 (9 / 11) | **0.6654 (1 / 11)** | 0.7426 (3 / 12) | 0.5371 (4 / 11) | 0.2752 (4 / 9) | 0.8179 (3 / 11) | **0.5670 (1 / 9)** |
-|  | CBraMod | 0.4934 (8 / 11) | **0.6125 (1 / 11)** | 0.8435 (6 / 11) | 0.5984 (11 / 11) | 0.7312 (5 / 12) | 0.5264 (5 / 11) | 0.2587 (9 / 9) | 0.7998 (5 / 11) | 0.5661 (2 / 9) |
-| Small, raw input | EEGNet | 0.5258 (3 / 11) | 0.5851 (7 / 11) | 0.8365 (7 / 11) | 0.6154 (8 / 11) | 0.6498 (11 / 12) | 0.5126 (9 / 11) | 0.2755 (3 / 9) | 0.6648 (11 / 11) | 0.4975 (9 / 9) |
-|  | EEG Conformer | **0.5502 (1 / 11)** | 0.5720 (8 / 11) | 0.7484 (11 / 11) | 0.6075 (9 / 11) | 0.6684 (10 / 12) | 0.5068 (10 / 11) | 0.2686 (5 / 9) | 0.7364 (8 / 11) | 0.5118 (8 / 9) |
-|  | ATCNet (bd) | 0.5349 (2 / 11) | 0.6036 (2 / 11) | 0.8316 (8 / 11) | 0.6596 (3 / 11) | 0.7409 (4 / 12) | 0.5011 (11 / 11) | 0.2633 (7 / 9) | 0.7257 (9 / 11) | 0.5290 (6 / 9) |
-| Sleep | DeepSleepNet (bd) | 0.5122 (4 / 11) | 0.5905 (6 / 11) | 0.7934 (10 / 11) | 0.6043 (10 / 11) | 0.7465 (2 / 12) | 0.5187 (8 / 11) | 0.2631 (8 / 9) | 0.7168 (10 / 11) | 0.5468 (5 / 9) |
-|  | L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **0.7502 (1 / 12)** | n.a. | n.a. | off-label | off-label |
-| Spectral input | DGCNN | 0.4135 (9 / 11) | 0.4738 (9 / 11) | 0.8551 (5 / 11) | 0.6254 (6 / 11) | 0.6828 (7 / 12) | 0.5232 (6 / 11) | 0.2638 (6 / 9) | 0.7747 (6 / 11) | 0.5517 (4 / 9) |
-|  | **dDTF-GL** | 0.3427 (11 / 11) | 0.3310 (11 / 11) | **0.8713 (1 / 11)** | 0.6169 (7 / 11) | 0.5406 (12 / 12) | 0.5190 (7 / 11) | 0.2779 (2 / 9) | 0.7398 (7 / 11) | 0.5185 (7 / 9) |
-| Tuned here | **dDTF-GL+** | 0.3567 (10 / 11) | 0.4595 (10 / 11) | 0.8686 (2 / 11) | 0.6506 (5 / 11) | 0.6757 (9 / 12) | 0.5409 (3 / 11) | **0.2866 (1 / 9)** | 0.8191 (2 / 11) | 0.5636 (3 / 9) |
-|  | **dDTF-GL shared set** | 0.4996 (6 / 11) | 0.5979 (4 / 11) | 0.8670 (3 / 11) | 0.6626 (2 / 11) | 0.6790 (8 / 12) | 0.5500 (2 / 11) | … | 0.8149 (4 / 11) | … |
-|  | **dDTF-GL per-dataset set** | 0.5011 (5 / 11) | 0.5992 (3 / 11) | 0.8638 (4 / 11) | 0.6518 (4 / 11) | 0.7011 (6 / 12) | **0.5509 (1 / 11)** | n.a. | **0.8744 (1 / 11)** | n.a. |
-|  | **dDTF-GL motor-imagery set** | … | … | … | … | … | … | … | … | … |
+| Foundation | LaBraM-Base | 0.4950 (7 / 13) | 0.5963 (6 / 13) | 0.8227 (9 / 12) | **0.6654 (1 / 13)** | 0.7426 (3 / 14) | 0.5371 (4 / 12) | 0.2752 (6 / 12) | 0.8179 (3 / 12) | 0.5670 (4 / 12) |
+|  | CBraMod | 0.4934 (10 / 13) | **0.6125 (1 / 13)** | 0.8435 (6 / 12) | 0.5984 (12 / 13) | 0.7312 (6 / 14) | 0.5264 (5 / 12) | 0.2587 (11 / 12) | 0.7998 (5 / 12) | 0.5661 (5 / 12) |
+| Small, raw input | EEGNet | 0.5258 (3 / 13) | 0.5851 (9 / 13) | 0.8365 (7 / 12) | 0.6154 (9 / 13) | 0.6498 (12 / 14) | 0.5126 (9 / 12) | 0.2755 (5 / 12) | 0.6648 (12 / 12) | 0.4975 (12 / 12) |
+|  | EEG Conformer | **0.5502 (1 / 13)** | 0.5720 (10 / 13) | 0.7484 (12 / 12) | 0.6075 (10 / 13) | 0.6684 (11 / 14) | 0.5068 (10 / 12) | 0.2686 (7 / 12) | 0.7364 (9 / 12) | 0.5118 (11 / 12) |
+|  | ATCNet (bd) | 0.5349 (2 / 13) | 0.6036 (2 / 13) | 0.8316 (8 / 12) | 0.6596 (3 / 13) | 0.7409 (4 / 14) | 0.5011 (11 / 12) | 0.2633 (9 / 12) | 0.7257 (10 / 12) | 0.5290 (9 / 12) |
+| Sleep | DeepSleepNet (bd) | 0.5122 (4 / 13) | 0.5905 (8 / 13) | 0.7934 (11 / 12) | 0.6043 (11 / 13) | 0.7465 (2 / 14) | 0.5187 (8 / 12) | 0.2631 (10 / 12) | 0.7168 (11 / 12) | 0.5468 (8 / 12) |
+|  | L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **0.7502 (1 / 14)** | n.a. | n.a. | off-label | off-label |
+| Spectral input | DGCNN | 0.4135 (11 / 13) | 0.4738 (11 / 13) | 0.8551 (5 / 12) | 0.6254 (7 / 13) | 0.6828 (8 / 14) | 0.5232 (6 / 12) | 0.2638 (8 / 12) | 0.7747 (6 / 12) | 0.5517 (7 / 12) |
+|  | **dDTF-GL** | 0.3427 (13 / 13) | 0.3310 (13 / 13) | **0.8713 (1 / 12)** | 0.6169 (8 / 13) | 0.5406 (14 / 14) | 0.5190 (7 / 12) | 0.2779 (4 / 12) | 0.7398 (8 / 12) | 0.5185 (10 / 12) |
+| Tuned here | **dDTF-GL+** | 0.3567 (12 / 13) | 0.4595 (12 / 13) | 0.8686 (2 / 12) | 0.6506 (5 / 13) | 0.6757 (10 / 14) | 0.5409 (3 / 12) | 0.2866 (2 / 12) | 0.8191 (2 / 12) | 0.5636 (6 / 12) |
+|  | **dDTF-GL shared set** | 0.4996 (6 / 13) | 0.5979 (5 / 13) | 0.8670 (3 / 12) | 0.6626 (2 / 13) | 0.6790 (9 / 14) | 0.5500 (2 / 12) | 0.2819 (3 / 12) | 0.8149 (4 / 12) | 0.5824 (2 / 12) |
+|  | **dDTF-GL per-dataset set** | 0.5011 (5 / 13) | 0.5992 (4 / 13) | 0.8638 (4 / 12) | 0.6518 (4 / 13) | 0.7011 (7 / 14) | **0.5509 (1 / 12)** | **0.2887 (1 / 12)** | **0.8744 (1 / 12)** | **0.6140 (1 / 12)** |
+|  | **dDTF-GL motor-imagery set** | 0.4937 (9 / 13) | 0.5931 (7 / 13) | 0.8224 (10 / 12) | 0.5249 (13 / 13) | 0.5524 (13 / 14) | 0.4265 (12 / 12) | 0.2246 (12 / 12) | 0.7504 (7 / 12) | 0.5734 (3 / 12) |
+|  | **dDTF-GL per-dataset set, extended** | 0.4948 (8 / 13) | 0.6013 (3 / 13) | not run | 0.6324 (6 / 13) | 0.7383 (5 / 14) | not run | not run | not run | not run |
 <!-- /folds:overview -->
 
 - **The first place moves from dataset to dataset, and it is rarely clear.** EEG Conformer, CBraMod, dDTF-GL, LaBraM-Base,
-  L-SeqSleepNet, dDTF-GL's per-dataset set and dDTF-GL+ are each first somewhere; on 6 of 9 settings the first is within noise of the
-  second (Wilcoxon over the (seed, fold) runs, next table). The clear firsts: CBraMod on PhysioNet-MI (p = 0.002), the per-dataset set
-  on STEW 2-class (p < 0.001) and dDTF-GL+ on SEED-V (p = 0.03, near chance).
+  L-SeqSleepNet and dDTF-GL's per-dataset set (on four settings) are each first somewhere; on 6 of 9 settings the first is within
+  noise of the second (Wilcoxon over the (seed, fold) runs, next table). The clear firsts: CBraMod on PhysioNet-MI (p = 0.002) and the
+  per-dataset set on both STEW tasks (p < 0.001).
 - **The fixed splits' first places mostly change.** On five of the seven datasets that had one (BCI-IV-2a, Mumtaz2016,
   MentalArithmetic, Sleep-EDF-78, SEED) another model is first under K-fold, in most cases among models that were already within noise
   of each other. The one clear fixed-split lead goes: DGCNN on Mumtaz2016 (0.962 on 11 test subjects, above every model, p ≤ 0.003) is
   fifth under K-fold (0.855), level with dDTF-GL. Every model is 0.04–0.13 lower on Mumtaz2016 across folds than on that split: its 11
   test subjects were easy ones.
 - **The feature-based models lead the state tasks, the raw-input networks motor imagery.** A dDTF-GL variant is first on
-  Mumtaz2016, SEED, SEED-V and STEW 2-class and level with the first on MentalArithmetic and STEW 3-level. On BCI-IV-2a and
-  PhysioNet-MI dDTF-GL and dDTF-GL+ are last, behind every network; the feature search's two settings, which add the slow waveform
-  below ~4 Hz, reach the middle (BCI-IV-2a 0.50, fifth and sixth; PhysioNet-MI 0.60, third and fourth) but stay below the best network
-  (p ≤ 0.008). On Sleep-EDF-78 five models are level at the top (L-SeqSleepNet κ 0.750, braindecode's DeepSleepNet, LaBraM-Base,
-  ATCNet, CBraMod; p ≥ 0.08), and the best dDTF-GL variant (per-dataset set, 0.701) is sixth of twelve.
+  Mumtaz2016, SEED, SEED-V, STEW 2-class and STEW 3-level (the per-dataset set, 0.614; LaBraM-Base 0.567, p = 0.003) and level with
+  the first on MentalArithmetic. On BCI-IV-2a and PhysioNet-MI dDTF-GL and dDTF-GL+ are last, behind every network; the feature search's
+  settings, which add the slow waveform below ~4 Hz, reach the middle (BCI-IV-2a 0.49–0.50, fifth to ninth; PhysioNet-MI 0.59–0.60,
+  third to seventh) but stay below the best network (p ≤ 0.008). On Sleep-EDF-78 five models are level at the top (L-SeqSleepNet κ 0.750, braindecode's DeepSleepNet, LaBraM-Base,
+  ATCNet, CBraMod; p ≥ 0.08), and the per-dataset set (0.701) is seventh; given the ±2 neighbouring epochs inside the 20-epoch sequences the networks see (its
+  extension, 0.738) it is fifth, level with all of them but L-SeqSleepNet (p = 0.027).
 - **SEED-V across subjects is still near chance** for every model (0.26–0.29, chance 0.20): its ranks are noise.
 
 ### Per dataset, with LOSO and the fixed splits
@@ -151,10 +157,12 @@ earlier protocol (mean over seeds 0–4; Sleep-EDF-78 on the common test set of 
 | 5 | **dDTF-GL per-dataset set** | 0.5011 ± 0.0035 | p = 0.008 | – | 0.5174 |
 | 6 | **dDTF-GL shared set** | 0.4996 ± 0.0012 | p = 0.008 | – | 0.3738 |
 | 7 | LaBraM-Base | 0.4950 ± 0.0081 | p = 0.004 | 0.5044 (6 / 9) | 0.4477 |
-| 8 | CBraMod | 0.4934 ± 0.0019 | p = 0.004 | 0.5257 (3 / 9) | 0.4571 |
-| 9 | DGCNN | 0.4135 ± 0.0071 | p = 0.004 | 0.3908 (7 / 9) | 0.3458 |
-| 10 | **dDTF-GL+** | 0.3567 ± 0.0011 | p = 0.004 | 0.3517 (8 / 9) | 0.3347 |
-| 11 | **dDTF-GL** | 0.3427 ± 0.0029 | p = 0.004 | 0.3326 (9 / 9) | 0.3276 |
+| 8 | **dDTF-GL per-dataset set, extended** | 0.4948 ± 0.0028 | p = 0.008 | – | – |
+| 9 | **dDTF-GL motor-imagery set** | 0.4937 ± 0.0039 | p = 0.004 | – | 0.5085 |
+| 10 | CBraMod | 0.4934 ± 0.0019 | p = 0.004 | 0.5257 (3 / 9) | 0.4571 |
+| 11 | DGCNN | 0.4135 ± 0.0071 | p = 0.004 | 0.3908 (7 / 9) | 0.3458 |
+| 12 | **dDTF-GL+** | 0.3567 ± 0.0011 | p = 0.004 | 0.3517 (8 / 9) | 0.3347 |
+| 13 | **dDTF-GL** | 0.3427 ± 0.0029 | p = 0.004 | 0.3326 (9 / 9) | 0.3276 |
 
 **PhysioNet-MI** (balanced acc; K = 5; fixed split: 70 / 19 / 20)
 
@@ -162,15 +170,17 @@ earlier protocol (mean over seeds 0–4; Sleep-EDF-78 on the common test set of 
 |---|---|---|---|---|---|
 | 1 | CBraMod | 0.6125 ± 0.0017 | best | 0.6256 (1 / 9) | 0.6265 |
 | 2 | ATCNet (bd) | 0.6036 ± 0.0016 | p = 0.002 | 0.6107 (2 / 9) | 0.6142 |
-| 3 | **dDTF-GL per-dataset set** | 0.5992 ± 0.0014 | p < 0.001 | – | 0.6159 |
-| 4 | **dDTF-GL shared set** | 0.5979 ± 0.0037 | p = 0.003 | – | 0.6203 |
-| 5 | LaBraM-Base | 0.5963 ± 0.0084 | p < 0.001 | 0.6033 (3 / 9) | 0.6098 |
-| 6 | DeepSleepNet (bd) | 0.5905 ± 0.0054 | p < 0.001 | 0.6033 (4 / 9) | 0.5877 |
-| 7 | EEGNet | 0.5851 ± 0.0026 | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
-| 8 | EEG Conformer | 0.5720 ± 0.0032 | p < 0.001 | 0.5788 (6 / 9) | 0.5787 |
-| 9 | DGCNN | 0.4738 ± 0.0052 | p < 0.001 | 0.4814 (7 / 9) | 0.4822 |
-| 10 | **dDTF-GL+** | 0.4595 ± 0.0013 | p < 0.001 | 0.4628 (8 / 9) | 0.4904 |
-| 11 | **dDTF-GL** | 0.3310 ± 0.0029 | p < 0.001 | 0.3358 (9 / 9) | 0.3274 |
+| 3 | **dDTF-GL per-dataset set, extended** | 0.6013 ± 0.0005 | p < 0.001 | – | – |
+| 4 | **dDTF-GL per-dataset set** | 0.5992 ± 0.0014 | p < 0.001 | – | 0.6159 |
+| 5 | **dDTF-GL shared set** | 0.5979 ± 0.0037 | p = 0.003 | – | 0.6203 |
+| 6 | LaBraM-Base | 0.5963 ± 0.0084 | p < 0.001 | 0.6033 (3 / 9) | 0.6098 |
+| 7 | **dDTF-GL motor-imagery set** | 0.5931 ± 0.0020 | p < 0.001 | – | 0.6035 |
+| 8 | DeepSleepNet (bd) | 0.5905 ± 0.0054 | p < 0.001 | 0.6033 (4 / 9) | 0.5877 |
+| 9 | EEGNet | 0.5851 ± 0.0026 | p < 0.001 | 0.5962 (5 / 9) | 0.5948 |
+| 10 | EEG Conformer | 0.5720 ± 0.0032 | p < 0.001 | 0.5788 (6 / 9) | 0.5787 |
+| 11 | DGCNN | 0.4738 ± 0.0052 | p < 0.001 | 0.4814 (7 / 9) | 0.4822 |
+| 12 | **dDTF-GL+** | 0.4595 ± 0.0013 | p < 0.001 | 0.4628 (8 / 9) | 0.4904 |
+| 13 | **dDTF-GL** | 0.3310 ± 0.0029 | p < 0.001 | 0.3358 (9 / 9) | 0.3274 |
 
 **Mumtaz2016** (balanced acc; K = 5; fixed split: 43 / 9 / 11)
 
@@ -185,8 +195,9 @@ earlier protocol (mean over seeds 0–4; Sleep-EDF-78 on the common test set of 
 | 7 | EEGNet | 0.8365 ± 0.0286 | p = 0.561 | 0.8400 (8 / 9) | 0.8828 |
 | 8 | ATCNet (bd) | 0.8316 ± 0.0034 | p = 0.022 | 0.8808 (2 / 9) | 0.9077 |
 | 9 | LaBraM-Base | 0.8227 ± 0.0022 | p = 0.048 | 0.8652 (6 / 9) | 0.8905 |
-| 10 | DeepSleepNet (bd) | 0.7934 ± 0.0102 | p = 0.015 | 0.8474 (7 / 9) | 0.8391 |
-| 11 | EEG Conformer | 0.7484 ± 0.0266 | p < 0.001 | 0.8143 (9 / 9) | 0.8747 |
+| 10 | **dDTF-GL motor-imagery set** | 0.8224 ± 0.0010 | p = 0.018 | – | 0.8824 |
+| 11 | DeepSleepNet (bd) | 0.7934 ± 0.0102 | p = 0.015 | 0.8474 (7 / 9) | 0.8391 |
+| 12 | EEG Conformer | 0.7484 ± 0.0266 | p < 0.001 | 0.8143 (9 / 9) | 0.8747 |
 
 **MentalArithmetic** (balanced acc; K = 5; fixed split: 28 / 4 / 4)
 
@@ -197,29 +208,33 @@ earlier protocol (mean over seeds 0–4; Sleep-EDF-78 on the common test set of 
 | 3 | ATCNet (bd) | 0.6596 ± 0.0463 | p = 0.639 | 0.6586 (4 / 9) | 0.6951 |
 | 4 | **dDTF-GL per-dataset set** | 0.6518 ± 0.0072 | p = 0.720 | – | 0.7708 |
 | 5 | **dDTF-GL+** | 0.6506 ± 0.0023 | p = 0.470 | 0.6690 (2 / 9) | 0.7097 |
-| 6 | DGCNN | 0.6254 ± 0.0205 | p = 0.026 | 0.6690 (1 / 9) | 0.6236 |
-| 7 | **dDTF-GL** | 0.6169 ± 0.0089 | p = 0.011 | 0.6238 (7 / 9) | 0.5833 |
-| 8 | EEGNet | 0.6154 ± 0.0292 | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
-| 9 | EEG Conformer | 0.6075 ± 0.0328 | p = 0.020 | 0.6123 (8 / 9) | 0.5438 |
-| 10 | DeepSleepNet (bd) | 0.6043 ± 0.0213 | p < 0.001 | 0.6289 (6 / 9) | 0.5917 |
-| 11 | CBraMod | 0.5984 ± 0.0429 | p = 0.026 | 0.6602 (3 / 9) | 0.5889 |
+| 6 | **dDTF-GL per-dataset set, extended** | 0.6324 ± 0.0151 | p = 0.151 | – | – |
+| 7 | DGCNN | 0.6254 ± 0.0205 | p = 0.026 | 0.6690 (1 / 9) | 0.6236 |
+| 8 | **dDTF-GL** | 0.6169 ± 0.0089 | p = 0.011 | 0.6238 (7 / 9) | 0.5833 |
+| 9 | EEGNet | 0.6154 ± 0.0292 | p = 0.041 | 0.5970 (9 / 9) | 0.5569 |
+| 10 | EEG Conformer | 0.6075 ± 0.0328 | p = 0.020 | 0.6123 (8 / 9) | 0.5438 |
+| 11 | DeepSleepNet (bd) | 0.6043 ± 0.0213 | p < 0.001 | 0.6289 (6 / 9) | 0.5917 |
+| 12 | CBraMod | 0.5984 ± 0.0429 | p = 0.026 | 0.6602 (3 / 9) | 0.5889 |
+| 13 | **dDTF-GL motor-imagery set** | 0.5249 ± 0.0092 | p < 0.001 | – | 0.5056 |
 
 **Sleep-EDF-78** (kappa; K = 10; fixed split: 62 / 8 / 8)
 
 | Rank | Model | K-fold: score ± SD over seeds | vs. best | LOSO (rank) | Fixed split, earlier |
 |---|---|---|---|---|---|
 | 1 | L-SeqSleepNet | 0.7502 | best | – | 0.7725 |
-| 2 | DeepSleepNet (bd) | 0.7465 | p = 0.375 | – | 0.7625 |
-| 3 | LaBraM-Base | 0.7426 | p = 0.322 | 0.7542 (1 / 4) | 0.7727 |
-| 4 | ATCNet (bd) | 0.7409 | p = 0.275 | – | 0.7709 |
-| 5 | CBraMod | 0.7312 | p = 0.084 | 0.7342 (2 / 4) | 0.7676 |
-| 6 | **dDTF-GL per-dataset set** | 0.7011 | p = 0.002 | – | 0.7306 |
-| 7 | DGCNN | 0.6828 | p = 0.002 | – | 0.6941 |
-| 8 | **dDTF-GL shared set** | 0.6790 | p = 0.002 | – | 0.7095 |
-| 9 | **dDTF-GL+** | 0.6757 | p = 0.002 | 0.6801 (3 / 4) | 0.7207 |
-| 10 | EEG Conformer | 0.6684 | p = 0.002 | running (2/78) | 0.6876 |
-| 11 | EEGNet | 0.6498 | p = 0.002 | – | 0.6815 |
-| 12 | **dDTF-GL** | 0.5406 | p = 0.002 | 0.5420 (4 / 4) | 0.5595 |
+| 2 | DeepSleepNet (bd) | 0.7465 | p = 0.375 | 0.7492 (2 / 9) | 0.7625 |
+| 3 | LaBraM-Base | 0.7426 | p = 0.322 | 0.7542 (1 / 9) | 0.7727 |
+| 4 | ATCNet (bd) | 0.7409 | p = 0.275 | 0.7395 (3 / 9) | 0.7709 |
+| 5 | **dDTF-GL per-dataset set, extended** | 0.7383 | p = 0.027 | – | – |
+| 6 | CBraMod | 0.7312 | p = 0.084 | 0.7342 (4 / 9) | 0.7676 |
+| 7 | **dDTF-GL per-dataset set** | 0.7011 | p = 0.002 | – | 0.7306 |
+| 8 | DGCNN | 0.6828 | p = 0.002 | 0.6852 (5 / 9) | 0.6941 |
+| 9 | **dDTF-GL shared set** | 0.6790 | p = 0.002 | – | 0.7095 |
+| 10 | **dDTF-GL+** | 0.6757 | p = 0.002 | 0.6801 (7 / 9) | 0.7207 |
+| 11 | EEG Conformer | 0.6684 | p = 0.002 | 0.6833 (6 / 9) | 0.6876 |
+| 12 | EEGNet | 0.6498 | p = 0.002 | 0.6539 (8 / 9) | 0.6815 |
+| 13 | **dDTF-GL motor-imagery set** | 0.5524 | p = 0.002 | – | 0.6049 |
+| 14 | **dDTF-GL** | 0.5406 | p = 0.002 | 0.5420 (9 / 9) | 0.5595 |
 
 **SEED** (balanced acc; K = 5; fixed split: 9 / 3 / 3)
 
@@ -236,20 +251,24 @@ earlier protocol (mean over seeds 0–4; Sleep-EDF-78 on the common test set of 
 | 9 | EEGNet | 0.5126 ± 0.0088 | p < 0.001 | 0.5117 (7 / 8) | 0.5227 |
 | 10 | EEG Conformer | 0.5068 ± 0.0082 | p < 0.001 | 0.5272 (5 / 8) | 0.5378 |
 | 11 | ATCNet (bd) | 0.5011 ± 0.0040 | p < 0.001 | – | 0.5410 |
+| 12 | **dDTF-GL motor-imagery set** | 0.4265 ± 0.0001 | p < 0.001 | – | 0.3752 |
 
 **SEED-V (chance 0.20)** (balanced acc; K = 5; fixed split: 10 / 3 / 3)
 
 | Rank | Model | K-fold: score ± SD over seeds | vs. best | LOSO (rank) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| 1 | **dDTF-GL+** | 0.2866 ± 0.0019 | best | 0.2834 (1 / 8) | 0.2578 |
-| 2 | **dDTF-GL** | 0.2779 ± 0.0000 | p = 0.030 | 0.2777 (2 / 8) | 0.2315 |
-| 3 | EEGNet | 0.2755 ± 0.0026 | p = 0.041 | 0.2606 (7 / 8) | 0.2468 |
-| 4 | LaBraM-Base | 0.2752 ± 0.0016 | p = 0.035 | 0.2713 (3 / 8) | 0.2214 |
-| 5 | EEG Conformer | 0.2686 ± 0.0039 | p = 0.005 | 0.2625 (6 / 8) | 0.2366 |
-| 6 | DGCNN | 0.2638 ± 0.0025 | p < 0.001 | 0.2664 (4 / 8) | 0.2563 |
-| 7 | ATCNet (bd) | 0.2633 ± 0.0088 | p = 0.064 | running (1/16) | 0.2528 |
-| 8 | DeepSleepNet (bd) | 0.2631 ± 0.0055 | p = 0.002 | 0.2644 (5 / 8) | 0.2421 |
-| 9 | CBraMod | 0.2587 ± 0.0080 | p < 0.001 | 0.2469 (8 / 8) | 0.2223 |
+| 1 | **dDTF-GL per-dataset set** | 0.2887 ± 0.0009 | best | – | – |
+| 2 | **dDTF-GL+** | 0.2866 ± 0.0019 | p = 0.524 | 0.2834 (1 / 8) | 0.2578 |
+| 3 | **dDTF-GL shared set** | 0.2819 ± 0.0023 | p = 0.030 | – | – |
+| 4 | **dDTF-GL** | 0.2779 ± 0.0000 | p < 0.001 | 0.2777 (2 / 8) | 0.2315 |
+| 5 | EEGNet | 0.2755 ± 0.0026 | p = 0.083 | 0.2606 (7 / 8) | 0.2468 |
+| 6 | LaBraM-Base | 0.2752 ± 0.0016 | p = 0.010 | 0.2713 (3 / 8) | 0.2214 |
+| 7 | EEG Conformer | 0.2686 ± 0.0039 | p = 0.026 | 0.2625 (6 / 8) | 0.2366 |
+| 8 | DGCNN | 0.2638 ± 0.0025 | p < 0.001 | 0.2664 (4 / 8) | 0.2563 |
+| 9 | ATCNet (bd) | 0.2633 ± 0.0088 | p = 0.015 | running (1/16) | 0.2528 |
+| 10 | DeepSleepNet (bd) | 0.2631 ± 0.0055 | p < 0.001 | 0.2644 (5 / 8) | 0.2421 |
+| 11 | CBraMod | 0.2587 ± 0.0080 | p < 0.001 | 0.2469 (8 / 8) | 0.2223 |
+| 12 | **dDTF-GL motor-imagery set** | 0.2246 ± 0.0002 | p < 0.001 | – | – |
 
 **STEW rest vs. task** (accuracy; K = 7; fixed split: 7-fold)
 
@@ -261,25 +280,29 @@ earlier protocol (mean over seeds 0–4; Sleep-EDF-78 on the common test set of 
 | 4 | **dDTF-GL shared set** | 0.8149 ± 0.0027 | p < 0.001 | – | 0.8149 |
 | 5 | CBraMod | 0.7998 ± 0.0095 | p < 0.001 | 0.8017 (4 / 9) | 0.7998 |
 | 6 | DGCNN | 0.7747 ± 0.0073 | p < 0.001 | 0.8055 (3 / 9) | 0.7747 |
-| 7 | **dDTF-GL** | 0.7398 ± 0.0043 | p < 0.001 | 0.7536 (6 / 9) | 0.7398 |
-| 8 | EEG Conformer | 0.7364 ± 0.0151 | p < 0.001 | 0.7606 (5 / 9) | 0.7364 |
-| 9 | ATCNet (bd) | 0.7257 ± 0.0054 | p < 0.001 | 0.7200 (8 / 9) | 0.7257 |
-| 10 | DeepSleepNet (bd) | 0.7168 ± 0.0100 | p < 0.001 | 0.7517 (7 / 9) | 0.7168 |
-| 11 | EEGNet | 0.6648 ± 0.0061 | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |
+| 7 | **dDTF-GL motor-imagery set** | 0.7504 ± 0.0022 | p < 0.001 | – | 0.7504 |
+| 8 | **dDTF-GL** | 0.7398 ± 0.0043 | p < 0.001 | 0.7536 (6 / 9) | 0.7398 |
+| 9 | EEG Conformer | 0.7364 ± 0.0151 | p < 0.001 | 0.7606 (5 / 9) | 0.7364 |
+| 10 | ATCNet (bd) | 0.7257 ± 0.0054 | p < 0.001 | 0.7200 (8 / 9) | 0.7257 |
+| 11 | DeepSleepNet (bd) | 0.7168 ± 0.0100 | p < 0.001 | 0.7517 (7 / 9) | 0.7168 |
+| 12 | EEGNet | 0.6648 ± 0.0061 | p < 0.001 | 0.6762 (9 / 9) | 0.6648 |
 
 **STEW 3 levels** (accuracy; K = 7; fixed split: 7-fold)
 
 | Rank | Model | K-fold: score ± SD over seeds | vs. best | LOSO (rank) | Fixed split, earlier |
 |---|---|---|---|---|---|
-| 1 | LaBraM-Base | 0.5670 ± 0.0082 | best | 0.5950 (1 / 9) | 0.5670 |
-| 2 | CBraMod | 0.5661 ± 0.0086 | p = 0.830 | 0.5703 (3 / 9) | 0.5661 |
-| 3 | **dDTF-GL+** | 0.5636 ± 0.0019 | p = 0.427 | 0.5565 (4 / 9) | 0.5636 |
-| 4 | DGCNN | 0.5517 ± 0.0074 | p = 0.164 | 0.5800 (2 / 9) | 0.5517 |
-| 5 | DeepSleepNet (bd) | 0.5468 ± 0.0090 | p = 0.154 | 0.5297 (6 / 9) | 0.5468 |
-| 6 | ATCNet (bd) | 0.5290 ± 0.0057 | p = 0.004 | 0.5467 (5 / 9) | 0.5290 |
-| 7 | **dDTF-GL** | 0.5185 ± 0.0052 | p < 0.001 | 0.5116 (8 / 9) | 0.5185 |
-| 8 | EEG Conformer | 0.5118 ± 0.0173 | p < 0.001 | 0.5247 (7 / 9) | 0.5118 |
-| 9 | EEGNet | 0.4975 ± 0.0200 | p < 0.001 | 0.4932 (9 / 9) | 0.4975 |
+| 1 | **dDTF-GL per-dataset set** | 0.6140 ± 0.0031 | best | – | – |
+| 2 | **dDTF-GL shared set** | 0.5824 ± 0.0017 | p < 0.001 | – | – |
+| 3 | **dDTF-GL motor-imagery set** | 0.5734 ± 0.0035 | p < 0.001 | – | – |
+| 4 | LaBraM-Base | 0.5670 ± 0.0082 | p = 0.003 | 0.5950 (1 / 9) | 0.5670 |
+| 5 | CBraMod | 0.5661 ± 0.0086 | p < 0.001 | 0.5703 (3 / 9) | 0.5661 |
+| 6 | **dDTF-GL+** | 0.5636 ± 0.0019 | p < 0.001 | 0.5565 (4 / 9) | 0.5636 |
+| 7 | DGCNN | 0.5517 ± 0.0074 | p < 0.001 | 0.5800 (2 / 9) | 0.5517 |
+| 8 | DeepSleepNet (bd) | 0.5468 ± 0.0090 | p < 0.001 | 0.5297 (6 / 9) | 0.5468 |
+| 9 | ATCNet (bd) | 0.5290 ± 0.0057 | p < 0.001 | 0.5467 (5 / 9) | 0.5290 |
+| 10 | **dDTF-GL** | 0.5185 ± 0.0052 | p < 0.001 | 0.5116 (8 / 9) | 0.5185 |
+| 11 | EEG Conformer | 0.5118 ± 0.0173 | p < 0.001 | 0.5247 (7 / 9) | 0.5118 |
+| 12 | EEGNet | 0.4975 ± 0.0200 | p < 0.001 | 0.4932 (9 / 9) | 0.4975 |
 <!-- /folds:by-dataset -->
 
 ### dDTF-GL under each protocol
@@ -291,27 +314,27 @@ chosen on the fixed splits' validation subjects run unchanged under K-fold and L
 <!-- folds:ddtf -->
 | Dataset | Metric | dDTF-GL: K-fold | LOSO | fixed split | dDTF-GL+: K-fold | LOSO | fixed split | Best other model, K-fold |
 |---|---|---|---|---|---|---|---|---|
-| BCI-IV-2a | balanced acc | 0.3427 (11 / 11) | 0.3326 (9 / 9) | 0.3276 | 0.3567 (10 / 11) | 0.3517 (8 / 9) | 0.3347 | EEG Conformer 0.5502 |
-| PhysioNet-MI | balanced acc | 0.3310 (11 / 11) | 0.3358 (9 / 9) | 0.3274 | 0.4595 (10 / 11) | 0.4628 (8 / 9) | 0.4904 | CBraMod 0.6125 |
-| Mumtaz2016 | balanced acc | 0.8713 (1 / 11) | 0.8758 (4 / 9) | 0.9192 | 0.8686 (2 / 11) | 0.8764 (3 / 9) | 0.9213 | DGCNN 0.8551 |
-| MentalArithmetic | balanced acc | 0.6169 (7 / 11) | 0.6238 (7 / 9) | 0.5833 | 0.6506 (5 / 11) | 0.6690 (2 / 9) | 0.7097 | LaBraM-Base 0.6654 |
-| Sleep-EDF-78 | kappa | 0.5406 (12 / 12) | 0.5420 (4 / 4) | 0.5595 | 0.6757 (9 / 12) | 0.6801 (3 / 4) | 0.7207 | L-SeqSleepNet 0.7502 |
-| SEED | balanced acc | 0.5190 (7 / 11) | 0.5149 (6 / 8) | 0.5237 | 0.5409 (3 / 11) | 0.5385 (2 / 8) | 0.5473 | LaBraM-Base 0.5371 |
-| SEED-V | balanced acc | 0.2779 (2 / 9) | 0.2777 (2 / 8) | 0.2315 | 0.2866 (1 / 9) | 0.2834 (1 / 8) | 0.2578 | EEGNet 0.2755 |
-| STEW 2-class | accuracy | 0.7398 (7 / 11) | 0.7536 (6 / 9) | 0.7398 | 0.8191 (2 / 11) | 0.8461 (1 / 9) | 0.8191 | LaBraM-Base 0.8179 |
-| STEW 3-level | accuracy | 0.5185 (7 / 9) | 0.5116 (8 / 9) | 0.5185 | 0.5636 (3 / 9) | 0.5565 (4 / 9) | 0.5636 | LaBraM-Base 0.5670 |
+| BCI-IV-2a | balanced acc | 0.3427 (13 / 13) | 0.3326 (9 / 9) | 0.3276 | 0.3567 (12 / 13) | 0.3517 (8 / 9) | 0.3347 | EEG Conformer 0.5502 |
+| PhysioNet-MI | balanced acc | 0.3310 (13 / 13) | 0.3358 (9 / 9) | 0.3274 | 0.4595 (12 / 13) | 0.4628 (8 / 9) | 0.4904 | CBraMod 0.6125 |
+| Mumtaz2016 | balanced acc | 0.8713 (1 / 12) | 0.8758 (4 / 9) | 0.9192 | 0.8686 (2 / 12) | 0.8764 (3 / 9) | 0.9213 | DGCNN 0.8551 |
+| MentalArithmetic | balanced acc | 0.6169 (8 / 13) | 0.6238 (7 / 9) | 0.5833 | 0.6506 (5 / 13) | 0.6690 (2 / 9) | 0.7097 | LaBraM-Base 0.6654 |
+| Sleep-EDF-78 | kappa | 0.5406 (14 / 14) | 0.5420 (9 / 9) | 0.5595 | 0.6757 (10 / 14) | 0.6801 (7 / 9) | 0.7207 | L-SeqSleepNet 0.7502 |
+| SEED | balanced acc | 0.5190 (7 / 12) | 0.5149 (6 / 8) | 0.5237 | 0.5409 (3 / 12) | 0.5385 (2 / 8) | 0.5473 | LaBraM-Base 0.5371 |
+| SEED-V | balanced acc | 0.2779 (4 / 12) | 0.2777 (2 / 8) | 0.2315 | 0.2866 (2 / 12) | 0.2834 (1 / 8) | 0.2578 | EEGNet 0.2755 |
+| STEW 2-class | accuracy | 0.7398 (8 / 12) | 0.7536 (6 / 9) | 0.7398 | 0.8191 (2 / 12) | 0.8461 (1 / 9) | 0.8191 | LaBraM-Base 0.8179 |
+| STEW 3-level | accuracy | 0.5185 (10 / 12) | 0.5116 (8 / 9) | 0.5185 | 0.5636 (6 / 12) | 0.5565 (4 / 9) | 0.5636 | LaBraM-Base 0.5670 |
 
 | Dataset | Metric | Shared set: K-fold | LOSO | fixed split | Per-dataset set: K-fold | LOSO | fixed split | Motor-imagery set: K-fold | LOSO | fixed split | Best other model, K-fold |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| BCI-IV-2a | balanced acc | 0.4996 (6 / 11) | – | 0.3738 | 0.5011 (5 / 11) | – | 0.5174 | – | – | 0.5085 | EEG Conformer 0.5502 |
-| PhysioNet-MI | balanced acc | 0.5979 (4 / 11) | – | 0.6203 | 0.5992 (3 / 11) | – | 0.6159 | – | – | 0.6035 | CBraMod 0.6125 |
-| Mumtaz2016 | balanced acc | 0.8670 (3 / 11) | – | 0.9031 | 0.8638 (4 / 11) | – | 0.9190 | – | – | 0.8824 | DGCNN 0.8551 |
-| MentalArithmetic | balanced acc | 0.6626 (2 / 11) | – | 0.7361 | 0.6518 (4 / 11) | – | 0.7708 | – | – | 0.5056 | LaBraM-Base 0.6654 |
-| Sleep-EDF-78 | kappa | 0.6790 (8 / 12) | – | 0.7095 | 0.7011 (6 / 12) | – | 0.7306 | – | – | 0.6049 | L-SeqSleepNet 0.7502 |
-| SEED | balanced acc | 0.5500 (2 / 11) | – | 0.5459 | 0.5509 (1 / 11) | – | 0.5588 | – | – | 0.3752 | LaBraM-Base 0.5371 |
-| SEED-V | balanced acc | – | – | – | n.a. | n.a. | n.a. | – | – | – | EEGNet 0.2755 |
-| STEW 2-class | accuracy | 0.8149 (4 / 11) | – | 0.8149 | 0.8744 (1 / 11) | – | 0.8744 | – | – | 0.7504 | LaBraM-Base 0.8179 |
-| STEW 3-level | accuracy | – | – | – | n.a. | n.a. | n.a. | – | – | – | LaBraM-Base 0.5670 |
+| BCI-IV-2a | balanced acc | 0.4996 (6 / 13) | – | 0.3738 | 0.5011 (5 / 13) | – | 0.5174 | 0.4937 (9 / 13) | – | 0.5085 | EEG Conformer 0.5502 |
+| PhysioNet-MI | balanced acc | 0.5979 (5 / 13) | – | 0.6203 | 0.5992 (4 / 13) | – | 0.6159 | 0.5931 (7 / 13) | – | 0.6035 | CBraMod 0.6125 |
+| Mumtaz2016 | balanced acc | 0.8670 (3 / 12) | – | 0.9031 | 0.8638 (4 / 12) | – | 0.9190 | 0.8224 (10 / 12) | – | 0.8824 | DGCNN 0.8551 |
+| MentalArithmetic | balanced acc | 0.6626 (2 / 13) | – | 0.7361 | 0.6518 (4 / 13) | – | 0.7708 | 0.5249 (13 / 13) | – | 0.5056 | LaBraM-Base 0.6654 |
+| Sleep-EDF-78 | kappa | 0.6790 (9 / 14) | – | 0.7095 | 0.7011 (7 / 14) | – | 0.7306 | 0.5524 (13 / 14) | – | 0.6049 | L-SeqSleepNet 0.7502 |
+| SEED | balanced acc | 0.5500 (2 / 12) | – | 0.5459 | 0.5509 (1 / 12) | – | 0.5588 | 0.4265 (12 / 12) | – | 0.3752 | LaBraM-Base 0.5371 |
+| SEED-V | balanced acc | 0.2819 (3 / 12) | – | – | 0.2887 (1 / 12) | – | – | 0.2246 (12 / 12) | – | – | EEGNet 0.2755 |
+| STEW 2-class | accuracy | 0.8149 (4 / 12) | – | 0.8149 | 0.8744 (1 / 12) | – | 0.8744 | 0.7504 (7 / 12) | – | 0.7504 | LaBraM-Base 0.8179 |
+| STEW 3-level | accuracy | 0.5824 (2 / 12) | – | – | 0.6140 (1 / 12) | – | – | 0.5734 (3 / 12) | – | – | LaBraM-Base 0.5670 |
 <!-- /folds:ddtf -->
 
 - **dDTF-GL's score barely depends on the protocol** (K-fold and LOSO within 0.03 of each other everywhere); its rank does, because
@@ -320,10 +343,10 @@ chosen on the fixed splits' validation subjects run unchanged under K-fold and L
   better under K-fold on five; on MentalArithmetic it is third under K-fold and second under LOSO.
 - **The feature search's settings** ([feature-search](methods/ddtf-gl/experiments/feature-search)) run the dDTF-GL chain on new
   blocks: the shared set (wavelet sub-band energy, the slow waveform below ~4 Hz, left–right band-power asymmetry, 1-s variance and
-  Hjorth parameters; one configuration for every dataset) and the per-dataset sets (each dataset's own blocks and chain; none on SEED-V
-  and STEW 3 levels). Against dDTF-GL+ under K-fold the better of the two gains most where it was weakest: BCI-IV-2a +0.144,
-  PhysioNet-MI +0.140, STEW 2-class +0.055 (coherence), Sleep-EDF κ +0.025; elsewhere within ±0.01. Their LOSO runs, and the shared
-  set's SEED-V and STEW 3-level runs, are in progress.
+  Hjorth parameters; one configuration for every dataset) and the per-dataset sets (each dataset's own blocks and chain). Against
+  dDTF-GL+ under K-fold the better of the two gains most where it was weakest: BCI-IV-2a +0.144, PhysioNet-MI +0.140, STEW 2-class
+  +0.055 (coherence), STEW 3-level +0.050 (band-power ratios and coherence), Sleep-EDF κ +0.025; elsewhere within ±0.01. Their LOSO
+  runs are in progress.
 - **dDTF-GL+ and the feature search's settings were chosen on the fixed splits' validation subjects**
   ([feature-tuning](methods/ddtf-gl/experiments/feature-tuning), [feature-search](methods/ddtf-gl/experiments/feature-search)), some of
   whom are test subjects in these folds, from many candidate blocks and chains: an advantage the networks, run with fixed recipes, do
@@ -340,9 +363,10 @@ variant's full rank grid. … still running.
 |---|---|---|---|---|---|---|---|---|---|
 | **dDTF-GL** | 0.343 (8 / 8, p = 0.004) | 0.331 (8 / 8, p < 0.001) | **0.871 (1 / 8)** | 0.617 (4 / 8, p = 0.011) | 0.541 (9 / 9, p = 0.002) | 0.519 (4 / 8, p = 0.107) | **0.278 (1 / 8)** | 0.740 (4 / 8, p < 0.001) | 0.519 (6 / 8, p < 0.001) |
 | **dDTF-GL+** | 0.357 (8 / 8, p = 0.004) | 0.459 (8 / 8, p < 0.001) | **0.869 (1 / 8)** | 0.651 (3 / 8, p = 0.470) | 0.676 (7 / 9, p = 0.002) | **0.541 (1 / 8)** | **0.287 (1 / 8)** | **0.819 (1 / 8)** | 0.564 (3 / 8, p = 0.427) |
-| **dDTF-GL shared set** | 0.500 (5 / 8, p = 0.008) | 0.598 (3 / 8, p = 0.003) | **0.867 (1 / 8)** | 0.663 (2 / 8, p = 0.978) | 0.679 (7 / 9, p = 0.002) | **0.550 (1 / 8)** | … | 0.815 (2 / 8, p = 0.602) | … |
-| **dDTF-GL per-dataset set** | 0.501 (5 / 8, p = 0.008) | 0.599 (3 / 8, p < 0.001) | **0.864 (1 / 8)** | 0.652 (3 / 8, p = 0.720) | 0.701 (6 / 9, p = 0.002) | **0.551 (1 / 8)** | n.a. | **0.874 (1 / 8)** | n.a. |
-| **dDTF-GL motor-imagery set** | … | … | … | … | … | … | … | … | … |
+| **dDTF-GL shared set** | 0.500 (5 / 8, p = 0.008) | 0.598 (3 / 8, p = 0.003) | **0.867 (1 / 8)** | 0.663 (2 / 8, p = 0.978) | 0.679 (7 / 9, p = 0.002) | **0.550 (1 / 8)** | **0.282 (1 / 8)** | 0.815 (2 / 8, p = 0.602) | **0.582 (1 / 8)** |
+| **dDTF-GL per-dataset set** | 0.501 (5 / 8, p = 0.008) | 0.599 (3 / 8, p < 0.001) | **0.864 (1 / 8)** | 0.652 (3 / 8, p = 0.720) | 0.701 (6 / 9, p = 0.002) | **0.551 (1 / 8)** | **0.289 (1 / 8)** | **0.874 (1 / 8)** | **0.614 (1 / 8)** |
+| **dDTF-GL motor-imagery set** | 0.494 (6 / 8, p = 0.004) | 0.593 (4 / 8, p < 0.001) | 0.822 (6 / 8, p = 0.151) | 0.525 (8 / 8, p < 0.001) | 0.552 (9 / 9, p = 0.002) | 0.426 (8 / 8, p < 0.001) | 0.225 (8 / 8, p < 0.001) | 0.750 (4 / 8, p < 0.001) | **0.573 (1 / 8)** |
+| **dDTF-GL per-dataset set, extended** | 0.495 (6 / 8, p = 0.008) | 0.601 (3 / 8, p < 0.001) | not run | 0.632 (3 / 8, p = 0.151) | 0.738 (5 / 9, p = 0.027) | not run | not run | not run | not run |
 
 **dDTF-GL with the other models**
 
@@ -376,50 +400,146 @@ variant's full rank grid. … still running.
 
 | Model | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level |
 |---|---|---|---|---|---|---|---|---|---|
-| LaBraM-Base | 6 / 8 | 4 / 8 | 6 / 8 | **1** / 8 | 3 / 9 | 2 / 8 | 2 / 7 | **1** / 8 | **1** / 7 |
-| CBraMod | 7 / 8 | **1** / 8 | 3 / 8 | 8 / 8 | 5 / 9 | 3 / 8 | 7 / 7 | 3 / 8 | 2 / 7 |
-| EEGNet | 3 / 8 | 6 / 8 | 4 / 8 | 5 / 8 | 9 / 9 | 6 / 8 | **1** / 7 | 8 / 8 | 7 / 7 |
-| EEG Conformer | **1** / 8 | 7 / 8 | 8 / 8 | 6 / 8 | 8 / 9 | 7 / 8 | 3 / 7 | 5 / 8 | 6 / 7 |
-| ATCNet (bd) | 2 / 8 | 2 / 8 | 5 / 8 | 3 / 8 | 4 / 9 | 8 / 8 | 5 / 7 | 6 / 8 | 5 / 7 |
-| DeepSleepNet (bd) | 4 / 8 | 5 / 8 | 7 / 8 | 7 / 8 | 2 / 9 | 5 / 8 | 6 / 7 | 7 / 8 | 4 / 7 |
+| LaBraM-Base | 6 / 8 | 4 / 8 | 6 / 8 | **1** / 8 | 3 / 9 | 2 / 8 | 3 / 8 | **1** / 8 | 2 / 8 |
+| CBraMod | 7 / 8 | **1** / 8 | 3 / 8 | 8 / 8 | 5 / 9 | 3 / 8 | 8 / 8 | 3 / 8 | 3 / 8 |
+| EEGNet | 3 / 8 | 6 / 8 | 4 / 8 | 5 / 8 | 9 / 9 | 6 / 8 | 2 / 8 | 8 / 8 | 8 / 8 |
+| EEG Conformer | **1** / 8 | 7 / 8 | 8 / 8 | 6 / 8 | 8 / 9 | 7 / 8 | 4 / 8 | 5 / 8 | 7 / 8 |
+| ATCNet (bd) | 2 / 8 | 2 / 8 | 5 / 8 | 3 / 8 | 4 / 9 | 8 / 8 | 6 / 8 | 6 / 8 | 6 / 8 |
+| DeepSleepNet (bd) | 4 / 8 | 5 / 8 | 7 / 8 | 7 / 8 | 2 / 9 | 5 / 8 | 7 / 8 | 7 / 8 | 5 / 8 |
 | L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 9 | n.a. | n.a. | off-label | off-label |
-| DGCNN | 8 / 8 | 8 / 8 | 2 / 8 | 4 / 8 | 6 / 9 | 4 / 8 | 4 / 7 | 4 / 8 | 3 / 7 |
-| **dDTF-GL shared set** | 5 / 8 | 3 / 8 | **1** / 8 | 2 / 8 | 7 / 9 | **1** / 8 | … | 2 / 8 | … |
+| DGCNN | 8 / 8 | 8 / 8 | 2 / 8 | 4 / 8 | 6 / 9 | 4 / 8 | 5 / 8 | 4 / 8 | 4 / 8 |
+| **dDTF-GL shared set** | 5 / 8 | 3 / 8 | **1** / 8 | 2 / 8 | 7 / 9 | **1** / 8 | **1** / 8 | 2 / 8 | **1** / 8 |
 
 **dDTF-GL per-dataset set with the other models**
 
 | Model | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level |
 |---|---|---|---|---|---|---|---|---|---|
-| LaBraM-Base | 6 / 8 | 4 / 8 | 6 / 8 | **1** / 8 | 3 / 9 | 2 / 8 | 2 / 7 | 2 / 8 | **1** / 7 |
-| CBraMod | 7 / 8 | **1** / 8 | 3 / 8 | 8 / 8 | 5 / 9 | 3 / 8 | 7 / 7 | 3 / 8 | 2 / 7 |
-| EEGNet | 3 / 8 | 6 / 8 | 4 / 8 | 5 / 8 | 9 / 9 | 6 / 8 | **1** / 7 | 8 / 8 | 7 / 7 |
-| EEG Conformer | **1** / 8 | 7 / 8 | 8 / 8 | 6 / 8 | 8 / 9 | 7 / 8 | 3 / 7 | 5 / 8 | 6 / 7 |
-| ATCNet (bd) | 2 / 8 | 2 / 8 | 5 / 8 | 2 / 8 | 4 / 9 | 8 / 8 | 5 / 7 | 6 / 8 | 5 / 7 |
-| DeepSleepNet (bd) | 4 / 8 | 5 / 8 | 7 / 8 | 7 / 8 | 2 / 9 | 5 / 8 | 6 / 7 | 7 / 8 | 4 / 7 |
+| LaBraM-Base | 6 / 8 | 4 / 8 | 6 / 8 | **1** / 8 | 3 / 9 | 2 / 8 | 3 / 8 | 2 / 8 | 2 / 8 |
+| CBraMod | 7 / 8 | **1** / 8 | 3 / 8 | 8 / 8 | 5 / 9 | 3 / 8 | 8 / 8 | 3 / 8 | 3 / 8 |
+| EEGNet | 3 / 8 | 6 / 8 | 4 / 8 | 5 / 8 | 9 / 9 | 6 / 8 | 2 / 8 | 8 / 8 | 8 / 8 |
+| EEG Conformer | **1** / 8 | 7 / 8 | 8 / 8 | 6 / 8 | 8 / 9 | 7 / 8 | 4 / 8 | 5 / 8 | 7 / 8 |
+| ATCNet (bd) | 2 / 8 | 2 / 8 | 5 / 8 | 2 / 8 | 4 / 9 | 8 / 8 | 6 / 8 | 6 / 8 | 6 / 8 |
+| DeepSleepNet (bd) | 4 / 8 | 5 / 8 | 7 / 8 | 7 / 8 | 2 / 9 | 5 / 8 | 7 / 8 | 7 / 8 | 5 / 8 |
 | L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 9 | n.a. | n.a. | off-label | off-label |
-| DGCNN | 8 / 8 | 8 / 8 | 2 / 8 | 4 / 8 | 7 / 9 | 4 / 8 | 4 / 7 | 4 / 8 | 3 / 7 |
-| **dDTF-GL per-dataset set** | 5 / 8 | 3 / 8 | **1** / 8 | 3 / 8 | 6 / 9 | **1** / 8 | n.a. | **1** / 8 | n.a. |
+| DGCNN | 8 / 8 | 8 / 8 | 2 / 8 | 4 / 8 | 7 / 9 | 4 / 8 | 5 / 8 | 4 / 8 | 4 / 8 |
+| **dDTF-GL per-dataset set** | 5 / 8 | 3 / 8 | **1** / 8 | 3 / 8 | 6 / 9 | **1** / 8 | **1** / 8 | **1** / 8 | **1** / 8 |
 
 **dDTF-GL motor-imagery set with the other models**
 
 | Model | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level |
 |---|---|---|---|---|---|---|---|---|---|
-| LaBraM-Base | 5 / 7 | 3 / 7 | 5 / 7 | **1** / 7 | 3 / 8 | **1** / 7 | 2 / 7 | **1** / 7 | **1** / 7 |
-| CBraMod | 6 / 7 | **1** / 7 | 2 / 7 | 7 / 7 | 5 / 8 | 2 / 7 | 7 / 7 | 2 / 7 | 2 / 7 |
-| EEGNet | 3 / 7 | 5 / 7 | 3 / 7 | 4 / 7 | 8 / 8 | 5 / 7 | **1** / 7 | 7 / 7 | 7 / 7 |
-| EEG Conformer | **1** / 7 | 6 / 7 | 7 / 7 | 5 / 7 | 7 / 8 | 6 / 7 | 3 / 7 | 4 / 7 | 6 / 7 |
-| ATCNet (bd) | 2 / 7 | 2 / 7 | 4 / 7 | 2 / 7 | 4 / 8 | 7 / 7 | 5 / 7 | 5 / 7 | 5 / 7 |
-| DeepSleepNet (bd) | 4 / 7 | 4 / 7 | 6 / 7 | 6 / 7 | 2 / 8 | 4 / 7 | 6 / 7 | 6 / 7 | 4 / 7 |
-| L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 8 | n.a. | n.a. | off-label | off-label |
-| DGCNN | 7 / 7 | 7 / 7 | **1** / 7 | 3 / 7 | 6 / 8 | 3 / 7 | 4 / 7 | 3 / 7 | 3 / 7 |
-| **dDTF-GL motor-imagery set** | … | … | … | … | … | … | … | … | … |
+| LaBraM-Base | 5 / 8 | 3 / 8 | 5 / 8 | **1** / 8 | 3 / 9 | **1** / 8 | 2 / 8 | **1** / 8 | 2 / 8 |
+| CBraMod | 7 / 8 | **1** / 8 | 2 / 8 | 7 / 8 | 5 / 9 | 2 / 8 | 7 / 8 | 2 / 8 | 3 / 8 |
+| EEGNet | 3 / 8 | 6 / 8 | 3 / 8 | 4 / 8 | 8 / 9 | 5 / 8 | **1** / 8 | 8 / 8 | 8 / 8 |
+| EEG Conformer | **1** / 8 | 7 / 8 | 8 / 8 | 5 / 8 | 7 / 9 | 6 / 8 | 3 / 8 | 5 / 8 | 7 / 8 |
+| ATCNet (bd) | 2 / 8 | 2 / 8 | 4 / 8 | 2 / 8 | 4 / 9 | 7 / 8 | 5 / 8 | 6 / 8 | 6 / 8 |
+| DeepSleepNet (bd) | 4 / 8 | 5 / 8 | 7 / 8 | 6 / 8 | 2 / 9 | 4 / 8 | 6 / 8 | 7 / 8 | 5 / 8 |
+| L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 9 | n.a. | n.a. | off-label | off-label |
+| DGCNN | 8 / 8 | 8 / 8 | **1** / 8 | 3 / 8 | 6 / 9 | 3 / 8 | 4 / 8 | 3 / 8 | 4 / 8 |
+| **dDTF-GL motor-imagery set** | 6 / 8 | 4 / 8 | 6 / 8 | 8 / 8 | 9 / 9 | 8 / 8 | 8 / 8 | 4 / 8 | **1** / 8 |
+
+**dDTF-GL per-dataset set, extended with the other models**
+
+| Model | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level |
+|---|---|---|---|---|---|---|---|---|---|
+| LaBraM-Base | 5 / 8 | 4 / 8 | 5 / 7 | **1** / 8 | 3 / 9 | **1** / 7 | 2 / 7 | **1** / 7 | **1** / 7 |
+| CBraMod | 7 / 8 | **1** / 8 | 2 / 7 | 8 / 8 | 6 / 9 | 2 / 7 | 7 / 7 | 2 / 7 | 2 / 7 |
+| EEGNet | 3 / 8 | 6 / 8 | 3 / 7 | 5 / 8 | 9 / 9 | 5 / 7 | **1** / 7 | 7 / 7 | 7 / 7 |
+| EEG Conformer | **1** / 8 | 7 / 8 | 7 / 7 | 6 / 8 | 8 / 9 | 6 / 7 | 3 / 7 | 4 / 7 | 6 / 7 |
+| ATCNet (bd) | 2 / 8 | 2 / 8 | 4 / 7 | 2 / 8 | 4 / 9 | 7 / 7 | 5 / 7 | 5 / 7 | 5 / 7 |
+| DeepSleepNet (bd) | 4 / 8 | 5 / 8 | 6 / 7 | 7 / 8 | 2 / 9 | 4 / 7 | 6 / 7 | 6 / 7 | 4 / 7 |
+| L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 9 | n.a. | n.a. | off-label | off-label |
+| DGCNN | 8 / 8 | 8 / 8 | **1** / 7 | 4 / 8 | 7 / 9 | 3 / 7 | 4 / 7 | 3 / 7 | 3 / 7 |
+| **dDTF-GL per-dataset set, extended** | 6 / 8 | 3 / 8 | not run | 3 / 8 | 5 / 9 | not run | not run | not run | not run |
 <!-- /folds:ddtf-alone -->
+
+### The per-dataset set, extended
+
+Added 2026-12-04 for the four settings where the per-dataset set ranked third or lower alone with the other models (BCI-IV-2a,
+PhysioNet-MI, MentalArithmetic, Sleep-EDF-78). Seven candidates per dataset were fixed before any run: the per-dataset set alone, or
+with new raw features (`ent`: spectral entropy, spectral edge and centroid, 1/f exponent and offset, permutation entropy, Higuchi /
+Katz / Petrosian fractal dimension per channel; `wpli`: weighted phase lag index of every channel pair and band) or generated ones
+fitted on the fold's training subjects (tangent-space and CSP features of the covariances in nine bands; on Sleep-EDF-78 the
+neighbouring epochs' features inside the 20-epoch sequence the sleep networks see, and HMM smoothing over that sequence). Each K-fold
+fold chose one candidate by 3-fold cross-validation over its own non-test subjects (as the nested search), then trained it on its
+training subjects with the K-fold seeds. Every candidate also ran on every fold, as an ablation; those test scores were not used to
+choose. Window lengths are unchanged (the same samples as every model). Code: `methods/ddtf-gl/experiments/feature-search/code/`
+(`fs_features.py` new kinds, `fs_gen.py`, `fs_improve.py`); runs on USC CARC; model `ddtf-gl-pdx`.
+
+- **Sleep-EDF-78: the neighbouring epochs close most of the gap.** Every fold chose the ±2-epoch context; κ 0.701 → 0.738 (p = 0.002),
+  now level with braindecode's DeepSleepNet, LaBraM-Base and ATCNet (p ≥ 0.43) and below only L-SeqSleepNet (0.750, p = 0.027), which
+  sees 200 epochs. HMM smoothing helps less than the context features (0.722) and does not add to them.
+- **Motor imagery: no gain.** BCI-IV-2a 0.501 → 0.495 (p = 0.11; two of three folds kept the set alone), PhysioNet-MI 0.599 → 0.601
+  (p = 0.03, the entropy block in four of five folds). Tangent-space and CSP features, the standard motor-imagery features, do not help
+  across subjects here (every such candidate scores below the set alone).
+- **MentalArithmetic: worse, by selection noise.** 0.652 → 0.632 (p = 0.60): the folds chose CSP or tangent space by inner CV, and the
+  CSP candidate scores 0.690 over all folds in the ablation, the tangent-space one 0.631; with about 10 subjects per inner group the
+  choice between them is close to a coin flip. The 0.690 is not a result: it was not chosen inside the folds.
+
+<!-- folds:pdx -->
+| Dataset | Metric | Per-dataset set | Extended | Change | p | Rank alone: before → after | Chosen in the folds (inner CV) |
+|---|---|---|---|---|---|---|---|
+| BCI-IV-2a | balanced acc | 0.501 | **0.495** | -0.006 | p = 0.109 | 5 / 8 → 6 / 8 | per-dataset set alone ×2, + tangent space ×1 |
+| PhysioNet-MI | balanced acc | 0.599 | **0.601** | +0.002 | p = 0.028 | 3 / 8 → 3 / 8 | + entropy / fractal ×4, per-dataset set alone ×1 |
+| MentalArithmetic | balanced acc | 0.652 | **0.632** | -0.019 | p = 0.599 | 3 / 8 → 3 / 8 | + CSP ×2, + tangent space ×2, + all four ×1 |
+| Sleep-EDF-78 | kappa | 0.701 | **0.738** | +0.037 | p = 0.002 | 6 / 9 → 5 / 9 | + context ±2 ×10 |
+
+**Ablation: every candidate on every fold** (each candidate ran on every fold and seed; only the one chosen by inner CV in a fold enters the extended variant, so these test scores are not a selection)
+
+*BCI-IV-2a* (balanced acc, K-fold; inner-CV selection by kappa)
+
+| Candidate | K-fold score | Folds that chose it |
+|---|---|---|
+| per-dataset set alone | 0.501 | 2 / 3 |
+| + tangent space | 0.492 | 1 / 3 |
+| + CSP | 0.476 | 0 / 3 |
+| + tangent space + CSP | 0.474 | 0 / 3 |
+| + wPLI | 0.494 | 0 / 3 |
+| + entropy / fractal | 0.496 | 0 / 3 |
+| + all four | 0.483 | 0 / 3 |
+
+*PhysioNet-MI* (balanced acc, K-fold; inner-CV selection by kappa)
+
+| Candidate | K-fold score | Folds that chose it |
+|---|---|---|
+| per-dataset set alone | 0.599 | 1 / 5 |
+| + tangent space | 0.590 | 0 / 5 |
+| + CSP | 0.596 | 0 / 5 |
+| + tangent space + CSP | 0.585 | 0 / 5 |
+| + wPLI | 0.583 | 0 / 5 |
+| + entropy / fractal | 0.602 | 4 / 5 |
+| + all four | 0.585 | 0 / 5 |
+
+*MentalArithmetic* (balanced acc, K-fold; inner-CV selection by roc auc)
+
+| Candidate | K-fold score | Folds that chose it |
+|---|---|---|
+| per-dataset set alone | 0.652 | 0 / 5 |
+| + tangent space | 0.631 | 2 / 5 |
+| + CSP | 0.690 | 2 / 5 |
+| + tangent space + CSP | 0.665 | 0 / 5 |
+| + wPLI | 0.638 | 0 / 5 |
+| + entropy / fractal | 0.662 | 0 / 5 |
+| + all four | 0.659 | 1 / 5 |
+
+*Sleep-EDF-78* (kappa, K-fold; inner-CV selection by kappa)
+
+| Candidate | K-fold score | Folds that chose it |
+|---|---|---|
+| per-dataset set alone | 0.701 | 0 / 10 |
+| + context ±1 | 0.729 | 0 / 10 |
+| + context ±2 | 0.738 | 10 / 10 |
+| + HMM smoothing | 0.722 | 0 / 10 |
+| + context ±2 + HMM | 0.729 | 0 / 10 |
+| + entropy / fractal | 0.703 | 0 / 10 |
+| + entropy + context ±2 + HMM | 0.731 | 0 / 10 |
+<!-- /folds:pdx -->
 
 ### Runs in progress
 
 <!-- folds:status -->
-- K-fold: still running: dDTF-GL motor-imagery set on BCI-IV-2a, dDTF-GL motor-imagery set on PhysioNet-MI, dDTF-GL motor-imagery set on Mumtaz2016, dDTF-GL motor-imagery set on MentalArithmetic, dDTF-GL motor-imagery set on Sleep-EDF-78, dDTF-GL motor-imagery set on SEED, dDTF-GL shared set on SEED-V, dDTF-GL motor-imagery set on SEED-V, dDTF-GL motor-imagery set on STEW 2-class, dDTF-GL shared set on STEW 3-level, dDTF-GL motor-imagery set on STEW 3-level
-- LOSO: still running: dDTF-GL shared set on BCI-IV-2a, dDTF-GL per-dataset set on BCI-IV-2a, dDTF-GL motor-imagery set on BCI-IV-2a, dDTF-GL shared set on PhysioNet-MI, dDTF-GL per-dataset set on PhysioNet-MI, dDTF-GL motor-imagery set on PhysioNet-MI, dDTF-GL shared set on Mumtaz2016, dDTF-GL per-dataset set on Mumtaz2016, dDTF-GL motor-imagery set on Mumtaz2016, dDTF-GL shared set on MentalArithmetic, dDTF-GL per-dataset set on MentalArithmetic, dDTF-GL motor-imagery set on MentalArithmetic, EEGNet on Sleep-EDF-78, EEG Conformer on Sleep-EDF-78, ATCNet (bd) on Sleep-EDF-78, DeepSleepNet (bd) on Sleep-EDF-78, L-SeqSleepNet on Sleep-EDF-78, DGCNN on Sleep-EDF-78, dDTF-GL shared set on Sleep-EDF-78, dDTF-GL per-dataset set on Sleep-EDF-78, dDTF-GL motor-imagery set on Sleep-EDF-78, ATCNet (bd) on SEED, dDTF-GL shared set on SEED, dDTF-GL per-dataset set on SEED, dDTF-GL motor-imagery set on SEED, ATCNet (bd) on SEED-V, dDTF-GL shared set on SEED-V, dDTF-GL motor-imagery set on SEED-V, dDTF-GL shared set on STEW 2-class, dDTF-GL per-dataset set on STEW 2-class, dDTF-GL motor-imagery set on STEW 2-class, dDTF-GL shared set on STEW 3-level, dDTF-GL motor-imagery set on STEW 3-level
+- K-fold: complete
+- LOSO: still running: dDTF-GL shared set on BCI-IV-2a, dDTF-GL per-dataset set on BCI-IV-2a, dDTF-GL motor-imagery set on BCI-IV-2a, dDTF-GL shared set on PhysioNet-MI, dDTF-GL per-dataset set on PhysioNet-MI, dDTF-GL motor-imagery set on PhysioNet-MI, dDTF-GL shared set on Mumtaz2016, dDTF-GL per-dataset set on Mumtaz2016, dDTF-GL motor-imagery set on Mumtaz2016, dDTF-GL shared set on MentalArithmetic, dDTF-GL per-dataset set on MentalArithmetic, dDTF-GL motor-imagery set on MentalArithmetic, L-SeqSleepNet on Sleep-EDF-78, dDTF-GL shared set on Sleep-EDF-78, dDTF-GL per-dataset set on Sleep-EDF-78, dDTF-GL motor-imagery set on Sleep-EDF-78, ATCNet (bd) on SEED, dDTF-GL shared set on SEED, dDTF-GL per-dataset set on SEED, dDTF-GL motor-imagery set on SEED, ATCNet (bd) on SEED-V, dDTF-GL shared set on SEED-V, dDTF-GL per-dataset set on SEED-V, dDTF-GL motor-imagery set on SEED-V, dDTF-GL shared set on STEW 2-class, dDTF-GL per-dataset set on STEW 2-class, dDTF-GL motor-imagery set on STEW 2-class, dDTF-GL shared set on STEW 3-level, dDTF-GL per-dataset set on STEW 3-level, dDTF-GL motor-imagery set on STEW 3-level
 <!-- /folds:status -->
 
 ### Each method in its paper's protocol
@@ -641,7 +761,12 @@ Inference FLOPs per sample (MFLOPs; a sample is one trial or window, on Sleep-ED
 multiply-add of every matmul, convolution and attention product. LSTMs and DGCNN's FFT are added analytically; DeepSleepNet and
 L-SeqSleepNet as released (TensorFlow) and dDTF-GL's maps are counted analytically from their layer sizes and MVAR orders;
 dDTF-GL+ from the configuration and feature counts of its final runs (maps if used, band-power FFTs, projections, trees; the RBF
-SVM bounded above by every training sample as a support vector). Each model
+SVM bounded above by every training sample as a support vector). The feature search's variants (shared, per-dataset and
+motor-imagery sets, and the per-dataset set's extension) by `python tools/flops_gl.py` (output `tools/flops_gl.json`), with the same
+conventions, from each variant's subject K-fold run (fold 0, seed 0): only the feature types its configuration uses, work shared between
+them counted once (one window FFT for band power, ratios and asymmetry; one DWT for the wavelet blocks; one set of Welch spectra for
+coherence and wPLI), a used block counted whole (DFT and AXB drop numbers after it is computed), and the classifier stages on the
+features left after selection; STEW: 2-class / 3-level where the two differ. Each model
 is the one in its pipeline (Sleep-EDF: with the shared 20-epoch sequence head, per epoch). Counted with gradients enabled: in eval
 mode without them `nn.MultiheadAttention` takes a fused path the counter does not see (0 FLOPs for attention); so counted, CBraMod's
 backbone on 16 channels × 10 s gives 1,596M, as in the 2026-10-01 report, against 318.9M in its paper (thop).
@@ -659,6 +784,33 @@ backbone on 16 channels × 10 s gives 1,596M, as in the 2026-10-01 report, again
 | DGCNN | 1.3 | 3.8 | 1.2 | 1.3 | 0.59 | 2.2 | 2.2 | 6.6 |
 | dDTF-GL | 146 | 756 | 262 | 261 | 20.4 | 580 | 580 | 4.4 |
 | dDTF-GL+ (tuned per dataset) | 146 | 2.2 | 262 | 2.8 | 20.7 | 0.24 | 580 | 5.8 |
+| dDTF-GL shared set | 1.6 | 4.8 | 1.8 | 1.9 | 0.66 / 0.67 | 0.76 | 0.76 | 0.61 |
+| dDTF-GL per-dataset set | 8.1 | 4.3 | 262 | 1.7 | 5.2 / 2.5 | 0.76 | 580 | 1.1 |
+| dDTF-GL motor-imagery set | 1.4 | 4.3 | 1.6 | 1.7 | 0.59 / 0.60 | 0.76 | 0.76 | 1.1 |
+| dDTF-GL per-dataset set, extended | 8.1 | 9.0 | – | 23.4 | – | – | – | 1.2 |
+
+Without the dDTF maps every dDTF-GL variant needs 0.6–23 MFLOPs per sample, below EEGNet on every setting; the maps dominate wherever a
+configuration uses them (dDTF-GL, the Mumtaz2016 and SEED-V per-dataset sets: 262 and 580). The next largest part is the RBF SVM
+projection of the BCI-IV-2a and STEW per-dataset sets (up to 6.7 MFLOPs, an upper bound).
+
+**Fewer FLOPs at the same rank.** For each setting, the best dDTF-GL variant (best rank alone with the other methods under subject
+K-fold, then score) and, among the variants with that same rank, the one with the fewest FLOPs; p: Wilcoxon over the (seed, fold) runs
+against the best variant. Read off the test results, so a description, not a selection (a cost-aware selection inside each fold is the
+nested search's `cheap` choice, running).
+
+<!-- folds:cheap -->
+| Setting | Best dDTF-GL variant (rank alone) | Score | MFLOPs | Fewest FLOPs at the same rank | Score (p against the best) | MFLOPs | FLOPs |
+|---|---|---|---|---|---|---|---|
+| BCI-IV-2a | dDTF-GL per-dataset set (5 / 8) | 0.501 | 8.1 | dDTF-GL shared set (5 / 8) | 0.500 (p = 0.910) | 1.6 | ÷5 |
+| PhysioNet-MI | dDTF-GL per-dataset set, extended (3 / 8) | 0.601 | 9.0 | dDTF-GL per-dataset set (3 / 8) | 0.599 (p = 0.028) | 4.3 | ÷2 |
+| Mumtaz2016 | dDTF-GL (1 / 8) | 0.871 | 262 | dDTF-GL shared set (1 / 8) | 0.867 (p = 0.524) | 1.8 | ÷143 |
+| MentalArithmetic | dDTF-GL shared set (2 / 8) | 0.663 | 1.9 | the same (already the cheapest) | | | |
+| Sleep-EDF-78 | dDTF-GL per-dataset set, extended (5 / 9) | 0.738 | 1.2 | the same (already the cheapest) | | | |
+| SEED | dDTF-GL per-dataset set (1 / 8) | 0.551 | 0.76 | dDTF-GL+ (1 / 8) | 0.541 (p = 0.003) | 0.24 | ÷3 |
+| SEED-V | dDTF-GL per-dataset set (1 / 8) | 0.289 | 580 | dDTF-GL shared set (1 / 8) | 0.282 (p = 0.030) | 0.76 | ÷759 |
+| STEW 2-class | dDTF-GL per-dataset set (1 / 8) | 0.874 | 5.2 | the same (already the cheapest) | | | |
+| STEW 3-level | dDTF-GL per-dataset set (1 / 8) | 0.614 | 2.5 | dDTF-GL motor-imagery set (1 / 8) | 0.573 (p < 0.001) | 0.60 | ÷4 |
+<!-- /folds:cheap -->
 
 Parameters (with each pipeline's task head; Sleep-EDF: with the sequence head, which alone has 4.7M):
 
@@ -838,7 +990,7 @@ best; the fourth: DGCNN, raw against DE input), `tools/compare_seed.py`, `tools/
 | Small supervised models, raw input | EEGNet, EEG Conformer, ATCNet | raw signal; temporal and spatial filters learned | none | 2–4K; 230–790K; 75–115K | motor imagery (EEGNet also ERPs; EEG Conformer also SEED) |
 | Sleep models | DeepSleepNet, L-SeqSleepNet | raw 30-s epochs; spectrograms through a learned filterbank | none | 40.5M (braindecode's single-epoch version, 2 channels); not counted | sleep staging, over sequences of 25 / 200 epochs |
 | Spectral-feature models | DGCNN, dDTF-GL | features fixed before the model: band power (5-band differential entropy per electrode and second); directed connectivity (dDTF) in frequency bands per window | none | 0.2–3.2M; no network (XGBoost) | emotion (SEED); mental workload (STEW) |
-| Tuned here | dDTF-GL+; the feature search's shared and per-dataset sets | dDTF-GL+: per dataset, dDTF maps, their graph summaries, band power per window and per second; feature search: wavelet sub-band energy, the slow waveform below ~4 Hz, band-power asymmetry and ratios, 1-s variance and Hjorth parameters, coherence | none | no network (XGBoost, stacked LDA / SVMs) | – |
+| Tuned here | dDTF-GL+; the feature search's shared, per-dataset and motor-imagery sets | dDTF-GL+: per dataset, dDTF maps, their graph summaries, band power per window and per second; feature search: wavelet sub-band energy, the slow waveform below ~4 Hz, band-power asymmetry and ratios, 1-s variance and Hjorth parameters, coherence | none | no network (XGBoost, stacked LDA / SVMs) | – |
 
 Rank under subject K-fold (1 = best of n; [setting](#k-fold-setting), scores and tests in Section 2; dDTF-GL variants:
 [definitions](#the-ddtf-gl-variants); … still running):
@@ -846,56 +998,61 @@ Rank under subject K-fold (1 = best of n; [setting](#k-fold-setting), scores and
 <!-- folds:ranks -->
 | Group | Model | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Foundation | LaBraM-Base | 7 / 11 | 5 / 11 | 9 / 11 | **1** / 11 | 3 / 12 | 4 / 11 | 4 / 9 | 3 / 11 | **1** / 9 |
-|  | CBraMod | 8 / 11 | **1** / 11 | 6 / 11 | 11 / 11 | 5 / 12 | 5 / 11 | 9 / 9 | 5 / 11 | 2 / 9 |
-| Small, raw input | EEGNet | 3 / 11 | 7 / 11 | 7 / 11 | 8 / 11 | 11 / 12 | 9 / 11 | 3 / 9 | 11 / 11 | 9 / 9 |
-|  | EEG Conformer | **1** / 11 | 8 / 11 | 11 / 11 | 9 / 11 | 10 / 12 | 10 / 11 | 5 / 9 | 8 / 11 | 8 / 9 |
-|  | ATCNet (bd) | 2 / 11 | 2 / 11 | 8 / 11 | 3 / 11 | 4 / 12 | 11 / 11 | 7 / 9 | 9 / 11 | 6 / 9 |
-| Sleep | DeepSleepNet (bd) | 4 / 11 | 6 / 11 | 10 / 11 | 10 / 11 | 2 / 12 | 8 / 11 | 8 / 9 | 10 / 11 | 5 / 9 |
-|  | L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 12 | n.a. | n.a. | n.a. | n.a. |
-| Spectral input | DGCNN | 9 / 11 | 9 / 11 | 5 / 11 | 6 / 11 | 7 / 12 | 6 / 11 | 6 / 9 | 6 / 11 | 4 / 9 |
-|  | dDTF-GL | 11 / 11 | 11 / 11 | **1** / 11 | 7 / 11 | 12 / 12 | 7 / 11 | 2 / 9 | 7 / 11 | 7 / 9 |
-| Tuned here | dDTF-GL+ | 10 / 11 | 10 / 11 | 2 / 11 | 5 / 11 | 9 / 12 | 3 / 11 | **1** / 9 | 2 / 11 | 3 / 9 |
-|  | dDTF-GL shared set | 6 / 11 | 4 / 11 | 3 / 11 | 2 / 11 | 8 / 12 | 2 / 11 | … | 4 / 11 | … |
-|  | dDTF-GL per-dataset set | 5 / 11 | 3 / 11 | 4 / 11 | 4 / 11 | 6 / 12 | **1** / 11 | n.a. | **1** / 11 | n.a. |
-|  | dDTF-GL motor-imagery set | … | … | … | … | … | … | … | … | … |
+| Foundation | LaBraM-Base | 7 / 13 | 6 / 13 | 9 / 12 | **1** / 13 | 3 / 14 | 4 / 12 | 6 / 12 | 3 / 12 | 4 / 12 |
+|  | CBraMod | 10 / 13 | **1** / 13 | 6 / 12 | 12 / 13 | 6 / 14 | 5 / 12 | 11 / 12 | 5 / 12 | 5 / 12 |
+| Small, raw input | EEGNet | 3 / 13 | 9 / 13 | 7 / 12 | 9 / 13 | 12 / 14 | 9 / 12 | 5 / 12 | 12 / 12 | 12 / 12 |
+|  | EEG Conformer | **1** / 13 | 10 / 13 | 12 / 12 | 10 / 13 | 11 / 14 | 10 / 12 | 7 / 12 | 9 / 12 | 11 / 12 |
+|  | ATCNet (bd) | 2 / 13 | 2 / 13 | 8 / 12 | 3 / 13 | 4 / 14 | 11 / 12 | 9 / 12 | 10 / 12 | 9 / 12 |
+| Sleep | DeepSleepNet (bd) | 4 / 13 | 8 / 13 | 11 / 12 | 11 / 13 | 2 / 14 | 8 / 12 | 10 / 12 | 11 / 12 | 8 / 12 |
+|  | L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | **1** / 14 | n.a. | n.a. | n.a. | n.a. |
+| Spectral input | DGCNN | 11 / 13 | 11 / 13 | 5 / 12 | 7 / 13 | 8 / 14 | 6 / 12 | 8 / 12 | 6 / 12 | 7 / 12 |
+|  | dDTF-GL | 13 / 13 | 13 / 13 | **1** / 12 | 8 / 13 | 14 / 14 | 7 / 12 | 4 / 12 | 8 / 12 | 10 / 12 |
+| Tuned here | dDTF-GL+ | 12 / 13 | 12 / 13 | 2 / 12 | 5 / 13 | 10 / 14 | 3 / 12 | 2 / 12 | 2 / 12 | 6 / 12 |
+|  | dDTF-GL shared set | 6 / 13 | 5 / 13 | 3 / 12 | 2 / 13 | 9 / 14 | 2 / 12 | 3 / 12 | 4 / 12 | 2 / 12 |
+|  | dDTF-GL per-dataset set | 5 / 13 | 4 / 13 | 4 / 12 | 4 / 13 | 7 / 14 | **1** / 12 | **1** / 12 | **1** / 12 | **1** / 12 |
+|  | dDTF-GL motor-imagery set | 9 / 13 | 7 / 13 | 10 / 12 | 13 / 13 | 13 / 14 | 12 / 12 | 12 / 12 | 7 / 12 | 3 / 12 |
+|  | dDTF-GL per-dataset set, extended | 8 / 13 | 3 / 13 | n.a. | 6 / 13 | 5 / 14 | n.a. | n.a. | n.a. | n.a. |
 <!-- /folds:ranks -->
 
 1. **The input decides more than the task a model was built for.** DGCNN was built for emotion and dDTF-GL for workload; what they
    share is spectral input, band power per electrode (DGCNN) or frequency-domain connectivity (dDTF-GL, dDTF-GL+).
-   - They lead **Mumtaz2016** (depression vs. healthy, resting EEG): dDTF-GL's four variants are the top four (0.864–0.871, level with
-     each other, p ≥ 0.13) and DGCNN is fifth (0.855, level), above ATCNet, LaBraM-Base, braindecode's DeepSleepNet and EEG Conformer
+   - They lead **Mumtaz2016** (depression vs. healthy, resting EEG): dDTF-GL, dDTF-GL+ and the shared and per-dataset sets are the top
+     four (0.864–0.871, level with each other, p ≥ 0.13; the motor-imagery set is tenth, 0.822) and DGCNN is fifth (0.855, level), above ATCNet, LaBraM-Base, braindecode's DeepSleepNet and EEG Conformer
      (p ≤ 0.048).
-   - A dDTF-GL variant is **first on STEW 2-class and SEED**: the per-dataset set, clearly on STEW 2-class (0.874; dDTF-GL+ 0.819,
-     LaBraM-Base 0.818, p < 0.001) and level with the shared set on SEED (0.551 and 0.550, p = 0.76). DGCNN is the best network without
+   - A dDTF-GL variant is **first on both STEW tasks and SEED**: the per-dataset set, clearly on STEW 2-class (0.874; dDTF-GL+ 0.819,
+     LaBraM-Base 0.818, p < 0.001) and STEW 3-level (0.614; the shared set 0.582, LaBraM-Base 0.567, p ≤ 0.003), and level with the
+     shared set on SEED (0.551 and 0.550, p = 0.76). DGCNN is the best network without
      pre-training on SEED and both STEW tasks.
    - dDTF-GL, dDTF-GL+ and DGCNN are **the bottom three on both motor-imagery datasets** (0.33–0.47, chance 0.25, against 0.49–0.61 for
-     every network). The feature search's settings, whose blocks include the slow waveform below ~4 Hz, reach 0.50 and 0.60 there.
+     every network). The feature search's settings, whose blocks include the slow waveform below ~4 Hz, reach 0.49–0.50 and 0.59–0.60 there.
    - **Sleep staging is a state too, but a band-power summary is not enough there:** the sleep models and the networks trained on
      sequences of epochs lead, level with each other (L-SeqSleepNet κ 0.750 on spectrograms through a learned filterbank, braindecode's
      DeepSleepNet 0.747, LaBraM-Base 0.743, ATCNet 0.741, CBraMod 0.731; p ≥ 0.08); DGCNN (0.683) and the tuned dDTF-GL variants,
-     which classify each epoch alone (0.676–0.701), are 0.05–0.07 below (p = 0.002).
+     which classify each epoch alone (0.676–0.701; the motor-imagery set 0.552), are 0.05–0.07 below (p = 0.002). Given the ±2
+     neighbouring epochs of the same sequences, the per-dataset set reaches 0.738, level with all but L-SeqSleepNet: the gap was
+     mostly context, not the features.
    - A reading, not tested here: on Mumtaz2016, STEW and SEED the class is a state held for seconds to minutes, which shifts band power
      across the whole window. Motor imagery is a cue-locked event whose class lies in when and where power changes inside the trial,
      which raw input keeps and a band-power summary blurs. Sleep stages are scored partly on transient waveforms (spindles,
      K-complexes), which a band-power summary also averages out.
-2. **Pre-training buys consistency, not a win everywhere.** LaBraM-Base is in the top three on four of nine settings (first on
-   MentalArithmetic and STEW 3-level, third on Sleep-EDF-78 and STEW 2-class) and never last; CBraMod is first on PhysioNet-MI (above
-   ATCNet, p = 0.002). Neither leads BCI-IV-2a (seventh and eighth, p = 0.004 against EEG Conformer) or Mumtaz2016 (CBraMod sixth,
-   LaBraM-Base ninth), and CBraMod is last on MentalArithmetic.
+2. **Pre-training buys consistency, not a win everywhere.** LaBraM-Base is in the top three on three of nine settings (first on
+   MentalArithmetic, third on Sleep-EDF-78 and STEW 2-class; fourth on STEW 3-level) and never last; CBraMod is first on PhysioNet-MI
+   (above ATCNet, p = 0.002). Neither leads BCI-IV-2a (seventh and tenth) or Mumtaz2016 (CBraMod sixth, LaBraM-Base ninth), and
+   CBraMod is second to last on MentalArithmetic.
 3. **The small raw-input models depend on the task.** EEG Conformer is first on BCI-IV-2a and last on Mumtaz2016; EEGNet third on
    BCI-IV-2a and last on both STEW tasks; ATCNet second on BCI-IV-2a and PhysioNet-MI, third on MentalArithmetic, fourth on
-   Sleep-EDF-78 (level with the first), sixth to ninth on Mumtaz2016 and STEW. On BCI-IV-2a the three are level (p ≥ 0.16).
+   Sleep-EDF-78 (level with the first), eighth to tenth on Mumtaz2016 and STEW. On BCI-IV-2a the three are level (p ≥ 0.16).
 4. **A feature pipeline tuned on validation data is level with the best on the state tasks, not on motor imagery.** dDTF-GL+ against
    dDTF-GL under K-fold: Sleep-EDF κ +0.135, PhysioNet-MI +0.129, STEW 2-class +0.079, STEW 3-level +0.045, MentalArithmetic +0.034,
    SEED +0.022; BCI-IV-2a +0.014, SEED-V +0.009 and Mumtaz2016 −0.003 hardly move. The feature search's settings go further where
-   dDTF-GL+ stalled (motor imagery +0.14, STEW 2-class +0.055) and reach the middle on motor imagery, still below the best network. They
+   dDTF-GL+ stalled (motor imagery +0.14, STEW 2-class +0.055, STEW 3-level +0.050 with the per-dataset set, first on both) and reach the
+   middle on motor imagery, still below the best network. They
    and dDTF-GL+ were searched on the fixed splits' validation subjects, some of whom are test subjects here; no network's design was.
 5. **Cost does not order the results** ([Model size and compute](#model-size-and-compute)). DGCNN (about 1 MFLOP per sample) is level with
    the first on Mumtaz2016, dDTF-GL+ (0.24 MFLOPs on SEED, band power only) is third on SEED; where the foundation models lead
-   (MentalArithmetic, STEW 3-level, PhysioNet-MI) they lead the next model of another kind by at most 0.01, at 0.6–3.6 GFLOPs per sample.
+   (MentalArithmetic, PhysioNet-MI) they lead the next model of another kind by at most 0.01, at 0.6–3.6 GFLOPs per sample.
 6. **SEED-V across subjects separates nothing:** balanced accuracy 0.26–0.29 for every model (chance 0.20), so its ranks, including
-   dDTF-GL+'s first place, are noise.
+   the per-dataset set's first place (0.289; dDTF-GL+ 0.287, p = 0.52), are noise.
 7. **A fixed split with few test subjects can decide a ranking.** Under CBraMod's fixed split DGCNN led Mumtaz2016 clearly (0.962 on 11
    test subjects, p ≤ 0.003); cross-validated over all subjects it is fifth and level with dDTF-GL, and every model scores 0.04–0.13
    lower there (Section 2). On five of the seven fixed-split datasets the first place changes, mostly among models within noise.
@@ -1388,13 +1545,12 @@ the number the method's own paper reports. A per-method paper vs. re-run table, 
   `tools/folds/summary_tables.py`.
 - LOSO of the feature search's two settings (716 runs, mcl-server CPU, about 2026-12-05;
   `methods/ddtf-gl/experiments/feature-search/code/fs_cv.py --protocol loso`).
-- The feature search's motor-imagery set (`wava+rtime+asym`) under K-fold and LOSO on all nine settings (added 2026-12-03, 548 runs;
-  `fs_cv.py --models ddtf-gl-mi`), queued on mcl-server after the shared set's SEED-V and STEW 3-level runs.
-- LOSO: Sleep-EDF-78 is complete for LaBraM-Base, CBraMod, dDTF-GL and dDTF-GL+; the other networks on Sleep-EDF-78 and ATCNet on SEED
-  and SEED-V are still running; the other datasets are complete. ATCNet's 78 Sleep-EDF-78 folds run on CARC Discovery (Slurm job
-  array, about 15 h per fold on V100 / P100; expected about 2026-12-04); the other networks on Sleep-EDF-78 on mcl-server2 (about
-  2026-12-06); ATCNet on SEED / SEED-V (about 2026-12-06) and L-SeqSleepNet on Sleep-EDF-78 (released a few jobs at a time while
-  memory allows) on mcl-server.
+- The feature search's motor-imagery set (`wava+rtime+asym`, `fs_cv.py --models ddtf-gl-mi`): K-fold complete on all nine settings
+  (2026-12-04); its LOSO runs are queued with the feature search's other LOSO runs (419 left on 2026-12-04).
+- LOSO: Sleep-EDF-78 is complete for every model but L-SeqSleepNet (ATCNet's 78 folds on CARC Discovery, a Slurm job array on V100 /
+  P100, finished 2026-12-04: κ 0.740, 0.741 under K-fold; EEGNet, EEG Conformer, braindecode's DeepSleepNet and DGCNN on mcl-server2,
+  finished 2026-12-05); ATCNet on SEED / SEED-V and L-SeqSleepNet on Sleep-EDF-78 (released a few jobs at a time while memory allows)
+  are still running on mcl-server; the other datasets are complete.
 - dDTF-GL+ under K-fold and LOSO runs the configuration selected on the fixed splits' validation subjects; a search inside each fold
   would remove the advantage that gives it.
 

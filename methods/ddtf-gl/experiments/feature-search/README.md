@@ -199,6 +199,36 @@ Mean rank over the seven datasets: per dataset 3.43, shared set 4.14, LaBraM-Bas
 per-dataset blocks or above them everywhere except STEW (coherence: −0.059) and Sleep-EDF-78 (−0.022). Other models' subject-cv runs are read from the repository's exports as of
 2026-12-03 (every model with all its seeds on these seven datasets).
 
+## The per-dataset set, extended (2026-12-04)
+
+Model `ddtf-gl-pdx` ("dDTF-GL per-dataset set, extended"), run where the per-dataset set ranked third or lower alone with the other
+models under subject K-fold (BCI-IV-2a, PhysioNet-MI, MentalArithmetic, Sleep-EDF-78). Window lengths are unchanged: the same samples
+as every model.
+
+- **New raw blocks** ([code/fs_features.py](code/fs_features.py) `KINDS2`, not in the 14-block search): `ent` (per channel: spectral
+  entropy, 95 % spectral edge, spectral centroid, 1/f exponent and offset, permutation entropy with delays 1 and 4, Higuchi / Katz /
+  Petrosian fractal dimension; 10 × C), `wpli` (weighted phase lag index of every channel pair and band; 5 × C (C − 1) / 2), `fbcov`
+  (band covariances in nine bands from 1 to 40 Hz; read only by the generated features).
+- **Generated features** ([code/fs_gen.py](code/fs_gen.py), `fs_run.py --gen`), fitted on the run's training subjects only:
+  `ts` (tangent space of the band covariances at their log-Euclidean training mean), `csp` (filter-bank CSP log-variance shares),
+  `ctx<K>` (Sleep-EDF-78: the blocks of the K epochs before and after, inside the 20-epoch sequence the sleep networks are trained
+  and tested on), `hmm` (Sleep-EDF-78: forward-backward smoothing of the probabilities over that sequence, with transitions counted on
+  the training sequences).
+- **Selection** ([code/fs_improve.py](code/fs_improve.py)): seven candidates per dataset, fixed before any run (the per-dataset set
+  alone or plus `ts`, `csp`, both, `wpli`, `ent`, all four; Sleep-EDF-78: plus `ctx1`, `ctx2`, `hmm`, `ctx2` + `hmm`, `ent`, `ent` +
+  `ctx2` + `hmm`), with the per-dataset set's blocks and chain. Each outer fold picks one by 3-fold inner cross-validation over its
+  non-test subjects (`protocols.py nested:3:<j>`, the selection metric of the search); every candidate also runs on every fold and seed
+  as an ablation (`logs/<target>/improve/fold<k>/<candidate>__s<seed>/`; per-fold records `results/improve/<target>__fold<k>.json`).
+- **Runs:** USC CARC Discovery CPU nodes (`oneweek` partition, 20 cores), in a conda environment cloned from mcl-server's `ddtf-gl`
+  (same builds; a mcl-server run re-run there gives identical predictions); the per-dataset set's own K-fold runs are reused as the
+  base candidate's final runs.
+
+Result (Wilcoxon over the (seed, fold) runs against the per-dataset set): Sleep-EDF-78 κ 0.701 → **0.738** (p = 0.002; ±2-epoch
+context chosen in all 10 folds; level with every sleep model but L-SeqSleepNet, p = 0.027); PhysioNet-MI 0.599 → 0.601 (p = 0.03);
+BCI-IV-2a 0.501 → 0.495 (p = 0.11); MentalArithmetic 0.652 → 0.632 (p = 0.60; the folds split between CSP and tangent space, which
+score 0.690 and 0.631 over all folds in the ablation). The full table and ablation:
+[SUMMARY.md, The per-dataset set, extended](../../../../SUMMARY.md#the-per-dataset-set-extended).
+
 ## Caveats
 
 - The shared set's chain is fixed. The per-dataset search tunes it on top: there the chain adds at most +0.010, so the shared set's

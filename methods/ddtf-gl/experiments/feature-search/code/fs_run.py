@@ -6,6 +6,8 @@ Blocks ddtf, graph, spec, spect are read from the existing caches ($GL_WORK, rea
 $FS_WORK. A kind a dataset does not have (fs_features.py skips it, e.g. asym without left / right pairs) is left out of that
 dataset's run and recorded. --norm subject z-scores every feature within each subject over all of that subject's windows before the
 chain: it uses the unlabelled windows of the validation and test subjects (transductive), so it is reported separately.
+--gen (2026-12-04, fs_gen.py): generated features fitted on the run's training samples (ts, csp), Sleep-EDF-78's within-sequence
+context (ctx<K>) and forward-backward smoothing of the probabilities (hmm), comma-separated.
 Writes DIR/metrics.json and DIR/test_preds.npz in run_gl_plus.py's schema.
 """
 import argparse
@@ -61,6 +63,7 @@ def main():
     ap.add_argument('--protocol', default=None, help='override the target\'s protocol, e.g. kfold / loso (tools/folds)')
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--train-sub', type=int, default=1)
+    ap.add_argument('--gen', default='', help='fs_gen.py: ts, csp, ctx<K>, hmm (comma-separated)')
     ap.add_argument('--threads', type=int, default=int(os.environ.get('GL_THREADS', 3)))
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
@@ -93,13 +96,22 @@ def main():
     groups = gl_plus.subjects(ds, meta)
     if a.norm == 'subject':
         X = per_subject(X, groups)
+    gens = [g for g in a.gen.split(',') if g]
+    gen_info = {}
+    if gens:
+        import fs_gen
+        X, gen_info = fs_gen.add(X, gens, ds, meta, sp, FS_WORK, log)
     log(f'{a.target} fold={a.fold} seed={a.seed} feat={"+".join(feat)} (asked {"+".join(want)}) chain={gl_plus.name(c)} '
         f'norm={a.norm}; X {X.shape}; train {len(sp["train"])}, val {len(sp["val"])}, test {len(sp["test"])}')
-    cache = None if c['dft'] >= 1 else os.path.join(FS_WORK, 'cache', ds, '+'.join(feat) + ('__subj' if a.norm == 'subject' else ''))
+    cache = None if c['dft'] >= 1 or gens else os.path.join(FS_WORK, 'cache', ds, '+'.join(feat) + ('__subj' if a.norm == 'subject' else ''))
     (pv, pt), rec = gl_plus.fit_predict(X, y, sp['train'], [sp['val'], sp['test']], a.seed, c, groups, threads=a.threads,
                                         cache=cache, log=log)
+    if 'hmm' in gens:
+        pv = fs_gen.hmm(pv, sp['val'], sp['train'], y, meta) if len(sp['val']) else pv
+        pt = fs_gen.hmm(pt, sp['test'], sp['train'], y, meta) if len(sp['test']) else pt
+        log('hmm: probabilities smoothed over each 20-epoch sequence')
     res = dict(target=a.target, dataset=ds, protocol=proto, fold=a.fold, seed=a.seed, feat='+'.join(feat), feat_asked='+'.join(want), norm=a.norm,
-               chain=a.chain, host=socket.gethostname(), threads=a.threads, train_sub=a.train_sub,
+               chain=a.chain, gen=a.gen, gen_features=gen_info, host=socket.gethostname(), threads=a.threads, train_sub=a.train_sub,
                blocks={k: list(v) for k, v in ranges.items()}, val=scores(y[sp['val']], pv), test=scores(y[sp['test']], pt), **rec)
     res['seconds']['run'] = round(time.time() - t0, 1)
     json.dump(res, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)

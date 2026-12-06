@@ -29,7 +29,7 @@ plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 9, 'axes.edgecol
                      'xtick.color': MUTED, 'ytick.color': MUTED, 'figure.facecolor': SURF, 'axes.facecolor': SURF})
 
 # ---- Figure A: rank grid ----
-models = list(MODELS)
+models = [m for m in MODELS if any((t.res.get((ds, 'kfold', m)) or {}).get('pooled') for ds in DATASETS)]   # a model with no complete result yet is left out
 fig, ax = plt.subplots(figsize=(10, 5.0), dpi=200)
 for i, m in enumerate(models):
     for j, ds in enumerate(DATASETS):

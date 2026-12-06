@@ -21,6 +21,16 @@ per kind. S = whole seconds in the window (1-s segments); bands = DGCNN's five (
          windows shorter than 2 s, 50 % overlap)                                           -> 5 * C (C - 1) / 2
   icoh   |imaginary part of coherency| of every pair and band (blind to zero-lag volume conduction) -> 5 * C (C - 1) / 2
 
+Added 2026-12-04 (the per-dataset set's extension, fs_improve.py; not in the default --kinds, not in the 14-block search):
+  ent    per channel, whole window: spectral entropy, 95 % spectral edge, spectral centroid (Welch, 0.5-45 Hz), aperiodic 1/f exponent
+         and offset (log-log fit 2-40 Hz without 7-14 Hz), permutation entropy (order 3, delay 1 and 4), Higuchi (k <= 10), Katz and
+         Petrosian fractal dimensions                                                      -> 10 * C
+  wpli   weighted phase lag index of every channel pair and band (Welch segments as coh; |mean Im| / mean |Im| over segments, the
+         denominator floored at 1e-3 of mean |cross-spectrum|; then the band's bins averaged; blind to zero-lag volume conduction)                  -> 5 * C (C - 1) / 2
+  fbcov  covariance of the band-passed window (Butterworth order 4, zero phase) in nine bands FBANDS (1-4, 4-8, ..., 32-40 Hz), the
+         upper triangle with the diagonal; read only by fs_gen.py (tangent-space and CSP features, fitted on a run's training
+         subjects), never a block by itself                                                -> 9 * C (C + 1) / 2
+
 Writes $FS_WORK/features/<dataset>/<kind>/X.npy (n, F) float32 and info.json.
 """
 import argparse
@@ -42,6 +52,8 @@ import spectral  # noqa: E402
 
 FS_WORK = os.path.expanduser(os.environ.get('FS_WORK', '~/gl-feature-search'))
 KINDS = ('wav', 'wavt', 'wava', 'ratio', 'rtime', 'asym', 'stat', 'statt', 'coh', 'icoh')
+KINDS2 = ('ent', 'wpli', 'fbcov')                                                  # 2026-12-04, asked for by name only
+FBANDS = ((1, 4), (4, 8), (8, 12), (12, 16), (16, 20), (20, 24), (24, 28), (28, 32), (32, 40))
 BANDS = spectral.BANDS
 # SEED's channel order, from the dataset's own file ~/data/SEED/channel_62_pos.locs (the LMDBs keep the 62 channels in this order)
 SEED_NAMES = ('Fp1 Fpz Fp2 AF3 AF4 F7 F5 F3 F1 Fz F2 F4 F6 F8 FT7 FC5 FC3 FC1 FCz FC2 FC4 FC6 FT8 T7 C5 C3 C1 Cz C2 C4 C6 T8 TP7 CP5 '
@@ -120,6 +132,94 @@ def coherency(x, fs):
     return np.stack(msc, -1), np.stack(ic, -1)
 
 
+def _segments(x, fs):
+    n, C, T = x.shape
+    L = int(fs) if T >= 2 * fs else int(fs // 2)
+    seg = np.stack([x[..., s:s + L] for s in range(0, T - L + 1, L // 2)], 2)
+    seg = seg - seg.mean(-1, keepdims=True)
+    return np.fft.rfft(seg * np.hanning(L), axis=-1), np.fft.rfftfreq(L, 1 / fs)       # (n, C, K, nf)
+
+
+def wpli(x, fs):
+    """(n, C, T) -> wPLI per channel pair and band (n, P, 5)."""
+    n, C, _ = x.shape
+    F, f = _segments(x, fs)
+    iu = np.triu_indices(C, 1)
+    out = []
+    for _, lo, hi in BANDS:
+        m = (f >= lo) & (f <= min(hi, fs / 2))
+        if not m.any():
+            out.append(np.zeros((n, len(iu[0]))))
+            continue
+        Fb = F[..., m].astype(np.complex64)
+        S = Fb[:, iu[0]] * Fb[:, iu[1]].conj()                                          # (n, P, K, nb)
+        # the denominator is floored at 1e-3 of the summed |cross-spectrum|: coupling with a phase lag under ~0.06 degrees (zero lag,
+        # volume conduction, rounding noise) reads as 0 instead of an arbitrary ratio of rounding errors
+        w = np.abs(S.imag.sum(2)) / np.maximum(np.abs(S.imag).sum(2), 1e-3 * np.abs(S).sum(2) + 1e-30)   # (n, P, nb)
+        out.append(w.mean(-1))
+    return np.stack(out, -1)
+
+
+def fbcov(x, fs):
+    """(n, C, T) -> upper triangle (with the diagonal) of each FBANDS band's covariance, (n, 9, C (C + 1) / 2)."""
+    from scipy.signal import butter, sosfiltfilt
+    n, C, T = x.shape
+    iu = np.triu_indices(C)
+    out = []
+    for lo, hi in FBANDS:
+        sos = butter(4, [lo, min(hi, 0.45 * fs)], btype='band', fs=fs, output='sos')
+        xb = sosfiltfilt(sos, x, axis=-1)
+        xb = xb - xb.mean(-1, keepdims=True)
+        out.append((np.einsum('nct,ndt->ncd', xb, xb) / T)[:, iu[0], iu[1]])
+    return np.stack(out, 1)
+
+
+def entropy_fd(x, fs):
+    """(n, C, T) -> the ten 'ent' numbers per channel (n, C, 10)."""
+    from scipy.signal import welch
+    n, C, T = x.shape
+    f, P = welch(x, fs, nperseg=min(T, int(2 * fs)), axis=-1)
+    m = (f >= 0.5) & (f <= min(45, 0.45 * fs))
+    fb, Pb = f[m], np.maximum(P[..., m], 1e-30)
+    p = Pb / Pb.sum(-1, keepdims=True)
+    sent = -(p * np.log(p)).sum(-1) / np.log(p.shape[-1])
+    sef = fb[np.minimum((np.cumsum(p, -1) < 0.95).sum(-1), len(fb) - 1)]
+    cen = (p * fb).sum(-1)
+    a = (f >= 2) & (f <= min(40, 0.45 * fs)) & ~((f >= 7) & (f <= 14))
+    lf, lp = np.log10(f[a]), np.log10(np.maximum(P[..., a], 1e-30))
+    slope = ((lf - lf.mean()) * (lp - lp.mean(-1, keepdims=True))).sum(-1) / ((lf - lf.mean()) ** 2).sum()
+    off = lp.mean(-1) - slope * lf.mean()
+
+    def perm(d):
+        a0, a1, a2 = x[..., :-2 * d], x[..., d:-d], x[..., 2 * d:]
+        code = (a0 < a1).astype(np.int8) + 2 * (a1 < a2) + 4 * (a0 < a2)
+        q = np.stack([(code == k).mean(-1) for k in range(8)], -1)
+        return -(q * np.log(np.maximum(q, 1e-30))).sum(-1) / np.log(6)
+
+    def higuchi(kmax=10):
+        lk = []
+        for k in range(1, kmax + 1):
+            ls = []
+            for m0 in range(k):
+                sub = x[..., m0::k]
+                if sub.shape[-1] < 2:
+                    continue
+                ls.append(np.abs(np.diff(sub, axis=-1)).sum(-1) * (T - 1) / ((sub.shape[-1] - 1) * k) / k)
+            lk.append(np.log(np.mean(ls, 0)))
+        lx = np.log(1.0 / np.arange(1, kmax + 1))
+        ly = np.stack(lk, -1)
+        return ((lx - lx.mean()) * (ly - ly.mean(-1, keepdims=True))).sum(-1) / ((lx - lx.mean()) ** 2).sum()
+
+    dx = np.diff(x, axis=-1)
+    Ltot = np.abs(dx).sum(-1)
+    dmax = np.abs(x - x[..., :1]).max(-1)
+    nn = T - 1
+    katz = np.log10(nn) / (np.log10(nn) + np.log10(np.maximum(dmax, 1e-30) / np.maximum(Ltot, 1e-30)))
+    nd = (np.diff(np.signbit(dx), axis=-1) != 0).sum(-1)
+    pet = np.log10(T) / (np.log10(T) + np.log10(T / (T + 0.4 * nd)))
+    return np.stack([sent, sef, cen, -slope, off, perm(1), perm(4), higuchi(), katz, pet], -1)
+
+
 def compute(x, fs, kinds, L, pairs):
     """One chunk of windows (n, C, T) -> {kind: (n, F)}."""
     import pywt
@@ -168,6 +268,12 @@ def compute(x, fs, kinds, L, pairs):
             out['coh'] = msc.reshape(n, -1)
         if 'icoh' in kinds:
             out['icoh'] = ic.reshape(n, -1)
+    if 'ent' in kinds:
+        out['ent'] = entropy_fd(x, fs).reshape(n, -1)
+    if 'wpli' in kinds:
+        out['wpli'] = wpli(x, fs).reshape(n, -1)
+    if 'fbcov' in kinds:
+        out['fbcov'] = fbcov(x, fs).reshape(n, -1)
     return {k: np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32) for k, v in out.items()}
 
 
@@ -201,7 +307,7 @@ def main():
     if not pairs and 'asym' in kinds:
         kinds.remove('asym'), skipped.update(asym='no homologous left / right channel pairs')
     if C < 2:
-        for k in ('coh', 'icoh'):
+        for k in ('coh', 'icoh', 'wpli', 'fbcov'):
             if k in kinds:
                 kinds.remove(k), skipped.update({k: 'one channel'})
     L = dwt_level(SRC.fs, T)
@@ -231,10 +337,15 @@ def main():
         os.replace(os.path.join(d, 'X.npy.part'), os.path.join(d, 'X.npy'))
         json.dump(dict(dataset=a.dataset, kind=k, n=len(SRC), n_features=dims[k], channels=names, fs=SRC.fs, samples=int(T),
                        seconds_per_window=S, dwt_level=L, pairs=[[names[i], names[j]] for i, j in pairs],
+                       **(dict(fbands=FBANDS, n_channels=int(C)) if k == 'fbcov' else {}),
                        extract_seconds=round(time.time() - t1, 1), workers=a.workers),
                   open(os.path.join(d, 'info.json'), 'w'), indent=1)
-    json.dump(dict(dataset=a.dataset, kinds=kinds, skipped=skipped, seconds=round(time.time() - t0, 1)),
-              open(os.path.join(FS_WORK, 'features', a.dataset, 'extract_summary.json'), 'w'), indent=1)
+    sf = os.path.join(FS_WORK, 'features', a.dataset, 'extract_summary.json')
+    old = json.load(open(sf)) if os.path.exists(sf) else {}                    # a later call with other kinds adds to the summary
+    runs = old.get('runs', [dict(kinds=old['kinds'], skipped=old.get('skipped', {}), seconds=old.get('seconds'))] if old else [])
+    runs.append(dict(kinds=kinds, skipped=skipped, seconds=round(time.time() - t0, 1)))
+    json.dump(dict(dataset=a.dataset, kinds=sorted({k for r in runs for k in r['kinds']}),
+                   skipped={k: v for r in runs for k, v in r['skipped'].items()}, runs=runs), open(sf, 'w'), indent=1)
     print(f'{a.dataset} done in {time.time() - t0:.0f} s', flush=True)
 
 

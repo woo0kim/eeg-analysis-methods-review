@@ -32,17 +32,24 @@ DLABEL = {'BCIC-IV-2a': 'BCI-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016
 SHORT = {'BCIC-IV-2a': 'BCI-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016': 'Mumtaz2016', 'MentalArithmetic': 'MentalArithmetic',
          'SleepEDF': 'Sleep-EDF-78', 'SEED': 'SEED', 'SEED-V': 'SEED-V', 'STEW-rest': 'STEW 2-class', 'STEW-rating3': 'STEW 3-level'}
 MODELS = ['labram', 'cbramod', 'eegnet', 'conformer', 'bd-atcnet', 'bd-deepsleepnet', 'lseqsleepnet', 'dgcnn', 'ddtf-gl', 'ddtf-gl-plus',
-          'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi']
+          'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx']
 MLABEL = {'eegnet': 'EEGNet', 'conformer': 'EEG Conformer', 'bd-atcnet': 'ATCNet (bd)', 'bd-deepsleepnet': 'DeepSleepNet (bd)', 'dgcnn': 'DGCNN',
           'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'lseqsleepnet': 'L-SeqSleepNet', 'ddtf-gl': 'dDTF-GL', 'ddtf-gl-plus': 'dDTF-GL+',
           'ddtf-gl-shared': 'dDTF-GL shared set', 'ddtf-gl-pd': 'dDTF-GL per-dataset set', 'ddtf-gl-mi': 'dDTF-GL motor-imagery set',
-          'ddtf-gl-nested': 'dDTF-GL+ per dataset, nested'}
+          'ddtf-gl-nested': 'dDTF-GL+ per dataset, nested', 'ddtf-gl-nested-g0': 'dDTF-GL+ per dataset, nested, no threshold',
+          'ddtf-gl-nested-all': 'dDTF-GL+ all blocks, nested', 'ddtf-gl-pdx': 'dDTF-GL per-dataset set, extended',
+          'ddtf-gl-nested-cheap': 'dDTF-GL+ per dataset, nested, cost-aware',
+          'ddtf-gl-nested-cheap-tight': 'dDTF-GL+ per dataset, nested, cost-aware (tight)'}
 GROUP = {'labram': 'Foundation', 'cbramod': '', 'eegnet': 'Small, raw input', 'conformer': '', 'bd-atcnet': '', 'bd-deepsleepnet': 'Sleep',
          'lseqsleepnet': '', 'dgcnn': 'Spectral input', 'ddtf-gl': '', 'ddtf-gl-plus': 'Tuned here', 'ddtf-gl-shared': '', 'ddtf-gl-pd': '',
-         'ddtf-gl-mi': ''}
-DDTF = ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi')
+         'ddtf-gl-mi': '', 'ddtf-gl-pdx': ''}
+DDTF = ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx')
+PDX = ('BCIC-IV-2a', 'PhysioNet-MI', 'MentalArithmetic', 'SleepEDF')     # where the extension runs (the per-dataset set ranked 3rd or lower)
+CAND = {'base': 'per-dataset set alone', 'ts': '+ tangent space', 'csp': '+ CSP', 'ts+csp': '+ tangent space + CSP', 'wpli': '+ wPLI',
+        'ent': '+ entropy / fractal', 'ts+csp+wpli+ent': '+ all four', 'ctx1': '+ context ±1', 'ctx2': '+ context ±2',
+        'hmm': '+ HMM smoothing', 'ctx2+hmm': '+ context ±2 + HMM', 'ent+ctx2+hmm': '+ entropy + context ±2 + HMM'}
 # ddtf-gl-shared / ddtf-gl-pd: the dDTF-GL chain on the feature search's blocks (methods/ddtf-gl/experiments/feature-search, runs in its
-# logs/<target>/cv): one set for every dataset, and each dataset's own blocks and chain (none on SEED-V and STEW 3 levels: no search ran);
+# logs/<target>/cv): one set for every dataset, and each dataset's own blocks and chain (SEED-V and STEW 3 levels searched 2026-12-04);
 # ddtf-gl-mi: its motor imagery set (wava+rtime+asym), run on every dataset.
 
 
@@ -71,7 +78,7 @@ VARIANTS = [
          blocks='from the same 14; 1–3 per dataset (e.g. STEW 2-class wav + coh, SEED wav + stat, BCI-IV-2a wava + rtime + asym)',
          choose='per dataset: greedy forward selection (a block is added while it raises the validation score by ≥ 0.005)',
          chain=CHAIN_TUNED, on='the fixed splits\' validation subjects of that dataset',
-         kfold='the fixed-split choice, run unchanged in every fold; SEED-V and STEW 3-level: search running'),
+         kfold='the fixed-split choice, run unchanged in every fold (SEED-V and STEW 3-level: searched 2026-12-04 on their fixed splits)'),
     dict(model='ddtf-gl-mi', source='feature-search (2026-11-29)', blocks='wava + rtime + asym',
          choose='greedy forward selection on the two motor-imagery datasets\' validation scores', chain=CHAIN_FIXED,
          on='the fixed splits\' validation subjects of BCI-IV-2a and PhysioNet-MI', kfold='the same configuration on every dataset and fold'),
@@ -79,6 +86,30 @@ VARIANTS = [
          choose='per dataset and per K-fold fold: the per-dataset set\'s greedy search and chain stages, scored by 3-fold cross-validation '
                 'over the fold\'s own training and validation subjects', chain=CHAIN_TUNED + ', inside each fold',
          on='only the fold\'s non-test subjects', kfold='a configuration of its own in every fold; no test subject is used to choose'),
+    dict(model='ddtf-gl-nested-g0', source='feature-search, nested (2026-12-04)', blocks='from the same 14',
+         choose='as the nested variant, but blocks are added while they raise the inner score at all (no 0.005 threshold; up to 7 blocks)',
+         chain=CHAIN_TUNED + ', inside each fold', on='only the fold\'s non-test subjects',
+         kfold='a configuration of its own in every fold; tests whether more blocks help'),
+    dict(model='ddtf-gl-nested-all', source='feature-search, nested (2026-12-04)', blocks='every block the dataset has (up to 14)',
+         choose='no block selection; the chain stages (including how many individual features DFT keeps) are tuned inside each fold',
+         chain=CHAIN_TUNED + ', inside each fold', on='only the fold\'s non-test subjects',
+         kfold='a chain of its own in every fold; tests whether all features beat a selection'),
+    dict(model='ddtf-gl-nested-cheap', source='feature-search, nested (2026-12-06)', blocks='from the same 14',
+         choose='inside each fold, among every configuration the nested search scored (block sets and chains), the one with the fewest '
+                'FLOPs whose inner score is within 0.005 of the best (the search\'s own threshold; smaller differences are ties)',
+         chain=CHAIN_TUNED + ', inside each fold', on='only the fold\'s non-test subjects',
+         kfold='its own choice in every fold; tests whether a cheaper configuration keeps the rank'),
+    dict(model='ddtf-gl-nested-cheap-tight', source='feature-search, nested (2026-12-06)', blocks='from the same 14',
+         choose='as the cost-aware variant, within 0.002 of the best inner score', chain=CHAIN_TUNED + ', inside each fold',
+         on='only the fold\'s non-test subjects', kfold='its own choice in every fold'),
+    dict(model='ddtf-gl-pdx', source='feature-search, extension (2026-12-04)',
+         blocks='the per-dataset set\'s, plus at most: raw entropy / fractal / 1/f numbers per channel (ent) and phase coupling of every '
+                'channel pair (wpli); generated tangent-space and CSP features of the band covariances (fitted on the fold\'s training '
+                'subjects); Sleep-EDF-78: the neighbouring epochs inside the 20-epoch sequence the networks see, and HMM smoothing',
+         choose='one of 7 candidates fixed in advance (the per-dataset set alone or with these additions), per fold, by 3-fold inner '
+                'cross-validation', chain=CHAIN_TUNED + ' (the per-dataset set\'s)', on='only the fold\'s non-test subjects',
+         kfold='its own choice in every fold; run where the per-dataset set ranked third or lower: BCI-IV-2a, PhysioNet-MI, '
+               'MentalArithmetic, Sleep-EDF-78'),
 ]
 
 SHORTDEF = {    # the same, compact, for the report and deck tables: (feature blocks, how chosen, chain, chosen on, under K-fold)
@@ -93,6 +124,17 @@ SHORTDEF = {    # the same, compact, for the report and deck tables: (feature bl
                    'fixed-split validation subjects', 'same configuration in every fold'),
     'ddtf-gl-nested': ('1–3 of 14, per dataset and fold', 'per-dataset search inside each fold (3-fold inner CV)', 'tuned per fold',
                        'the fold\'s non-test subjects only', 'its own choice in every fold'),
+    'ddtf-gl-nested-g0': ('any of 14, per dataset and fold', 'as nested, no 0.005 threshold', 'tuned per fold',
+                          'the fold\'s non-test subjects only', 'its own choice in every fold'),
+    'ddtf-gl-nested-all': ('all 14 (no block selection)', 'none; only the chain is tuned', 'tuned per fold',
+                           'the fold\'s non-test subjects only', 'its own chain in every fold'),
+    'ddtf-gl-nested-cheap': ('from 14, per dataset and fold', 'fewest FLOPs within 0.005 of the best inner score', 'tuned per fold',
+                             'the fold\'s non-test subjects only', 'its own choice in every fold'),
+    'ddtf-gl-nested-cheap-tight': ('from 14, per dataset and fold', 'fewest FLOPs within 0.002 of the best inner score', 'tuned per fold',
+                                   'the fold\'s non-test subjects only', 'its own choice in every fold'),
+    'ddtf-gl-pdx': ('per-dataset set + new raw (ent, wpli) / generated (tangent space, CSP; Sleep: context, HMM)',
+                    'one of 7 fixed candidates per fold (3-fold inner CV)', 'the per-dataset set\'s', 'the fold\'s non-test subjects only',
+                    'its own choice in every fold; 4 datasets'),
 }
 
 EXPLAIN = {     # the reading notes of the setting and variant tables (SUMMARY.md, method READMEs, reports, decks)
@@ -105,6 +147,11 @@ EXPLAIN = {     # the reading notes of the setting and variant tables (SUMMARY.m
               'seeds, because K-fold already trains every model K times per seed and the folds are the main repetition; one on '
               'Sleep-EDF-78 (10 folds of up to a day each; its seed-to-seed spread on the fixed split was 0.001–0.005 κ); five on STEW, '
               'whose K-fold runs are the earlier STEW experiments\' runs on the same 7 folds, made with seeds 0–4.'),
+    'windows': ('Windows', 'every model, dDTF-GL included, reads the same samples of a dataset: CBraMod\'s trials / windows at 200 Hz '
+                '(BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic), 1-s samples (SEED, SEED-V), 30-s epochs (Sleep-EDF-78), 4-s '
+                'windows (STEW; 128 Hz, the foundation models the same windows at 200 Hz). dDTF-GL\'s 6-s STEW windows appear only in its '
+                'paper\'s protocol. On Sleep-EDF-78 the networks also see 20 neighbouring epochs (L-SeqSleepNet 200); the dDTF-GL '
+                'variants classify each epoch alone.'),
     'strata': ('Strata', 'subjects are dealt into folds so that one property is balanced across folds: Mumtaz2016 by class (each subject is '
                'a patient or a control, so every test fold has both), Sleep-EDF-78 by age (subjects of 25–101 years; sleep changes with '
                'age). "–": no stratification.'),
@@ -127,12 +174,74 @@ EXPLAIN = {     # the reading notes of the setting and variant tables (SUMMARY.m
 }
 
 
+# inference FLOPs per sample (tools/count_flops.py -> tools/flops.json: networks, dDTF-GL, dDTF-GL+; tools/flops_gl.py ->
+# tools/flops_gl.json: the feature search's variants, from their K-fold runs)
+FLOPS_NAME = {'labram': 'LaBraM-Base', 'cbramod': 'CBraMod', 'eegnet': 'EEGNet', 'conformer': 'EEG Conformer', 'bd-atcnet': 'ATCNet (bd)',
+              'bd-deepsleepnet': 'DeepSleepNet (bd)', 'lseqsleepnet': 'L-SeqSleepNet (released)', 'dgcnn': 'DGCNN', 'ddtf-gl': 'dDTF-GL',
+              'ddtf-gl-plus': 'dDTF-GL+'}
+FLOPS_PIPE = {'BCIC-IV-2a': 'BCI-IV-2a', 'PhysioNet-MI': 'PhysioNet-MI', 'Mumtaz2016': 'Mumtaz2016', 'MentalArithmetic': 'MentalArithmetic',
+              'SleepEDF': 'Sleep-EDF-78', 'SEED': 'SEED', 'SEED-V': 'SEED-V', 'STEW-rest': 'STEW', 'STEW-rating3': 'STEW'}
+
+
+def load_flops():
+    """mflops(dataset, model): inference MFLOPs per sample, or None."""
+    tools = os.path.normpath(os.path.join(HERE, '..'))
+    net = {(r['pipeline'], r['model']): r['gflops'] * 1e3 for r in json.load(open(os.path.join(tools, 'flops.json')))['rows']}
+    f = os.path.join(tools, 'flops_gl.json')
+    var = {(r['target'], r['model']): r['total_mflops'] for r in json.load(open(f))} if os.path.exists(f) else {}
+
+    def mflops(ds, m):
+        return net.get((FLOPS_PIPE[ds], FLOPS_NAME[m])) if m in FLOPS_NAME else var.get((ds, m))
+    return mflops
+
+
+def fmt_mflops(v):
+    return '–' if v is None else f'{v:,.0f}' if v >= 100 else f'{v:.1f}' if v >= 1 else f'{v:.2f}'
+
+
+def flops_grid(models):
+    """(header, rows) of MFLOPs per sample: one column per pipeline, STEW's two tasks in one cell where they differ."""
+    mf = load_flops()
+    cols = [('BCI-IV-2a', ['BCIC-IV-2a']), ('PhysioNet-MI', ['PhysioNet-MI']), ('Mumtaz2016', ['Mumtaz2016']),
+            ('MentalArithmetic', ['MentalArithmetic']), ('Sleep-EDF-78', ['SleepEDF']), ('SEED', ['SEED']), ('SEED-V', ['SEED-V']),
+            ('STEW (2-class / 3-level)', ['STEW-rest', 'STEW-rating3'])]
+    rows = []
+    for m in models:
+        cells = []
+        for _, dss in cols:
+            vs = [fmt_mflops(mf(ds, m)) for ds in dss]
+            cells.append(vs[0] if len(set(vs)) == 1 else ' / '.join(vs))
+        if any(c != '–' for c in cells):
+            rows.append([MLABEL[m]] + cells)
+    return ['Model'] + [c for c, _ in cols], rows
+
+
+def cheapest_same_rank(t, ds):
+    """The best dDTF-GL variant on ds (best rank alone with the other methods, then score) and the variant with the fewest FLOPs at that
+    same rank: (best, cheap) as (rank, n, model, score, mflops, result), or None."""
+    mf = load_flops()
+    h = head(ds)
+    cand = []
+    for v in DDTF:
+        r = t.res.get((ds, 'kfold', v))
+        f = mf(ds, v)
+        if na(v, ds) or not r or not r.get('pooled') or f is None:
+            continue
+        rows = ranked(ds, 'kfold', t.res, alone=v)
+        cand.append((rows.index(r) + 1, len(rows), v, r['pooled'][h][0], f, r))
+    if not cand:
+        return None
+    best = min(cand, key=lambda c: (c[0], -c[3]))
+    cheap = min((c for c in cand if c[0] == best[0]), key=lambda c: (c[4], -c[3]))
+    return best, cheap
+
+
 def na(m, ds):
     """Why model m has no result on dataset ds by design ('' if it should have one)."""
     if m == 'lseqsleepnet' and ds != 'SleepEDF':
         return 'off-label' if ds.startswith('STEW') else 'n.a.'
-    if m == 'ddtf-gl-pd' and ds in ('SEED-V', 'STEW-rating3'):
-        return 'n.a.'
+    if m == 'ddtf-gl-pdx' and ds not in PDX:
+        return 'not run'
     return ''
 
 
@@ -189,11 +298,16 @@ class Tables:
     def __init__(self, col):
         results = json.load(open(os.path.join(col, 'results.json')))
         runs = json.load(open(os.path.join(col, 'runs.json')))
-        self.res = {(r['dataset'], r['protocol'], r['model']): r for r in results}
+        # only the models of MODELS: a variant still being run elsewhere (the nested search's runs share the feature search's logs/<t>/cv)
+        # joins the tables when it is added to MODELS
+        self.res = {(r['dataset'], r['protocol'], r['model']): r for r in results if r['model'] in MODELS}
         self.per_run = {}
         for r in runs:
+            if r['model'] not in MODELS:
+                continue
             self.per_run.setdefault((r['dataset'], r['protocol'], r['model']), {})[(r['seed'], r['fold'])] = r['metrics']
         self.fixed = json.load(open(os.path.join(HERE, 'fixed_split.json')))
+        self.col = col
         self.rank = {}
         for ds in DATASETS:
             for proto in ('kfold', 'loso'):
@@ -327,6 +441,64 @@ class Tables:
                 out.append(f'| {name} | ' + ' | '.join(cell(ds, v, m) for ds in DATASETS) + ' |')
         return '\n'.join(out)
 
+    def pdx(self):
+        """The per-dataset set, extended: against the per-dataset set, the candidates the folds chose, and the ablation."""
+        f = os.path.join(self.col, 'pdx_ablation.json')
+        abl = json.load(open(f)) if os.path.exists(f) else {}
+        out = ['| Dataset | Metric | Per-dataset set | Extended | Change | p | Rank alone: before → after | Chosen in the folds (inner CV) |',
+               '|---|---|---|---|---|---|---|---|']
+        for ds in PDX:
+            a, b = self.res.get((ds, 'kfold', 'ddtf-gl-pd')), self.res.get((ds, 'kfold', 'ddtf-gl-pdx'))
+            ch = abl.get(ds, {}).get('chosen', {})
+            counts = {}
+            for c in ch.values():
+                if c:
+                    counts[c] = counts.get(c, 0) + 1
+            chosen = ', '.join(f'{CAND.get(c, c)} ×{n}' for c, n in sorted(counts.items(), key=lambda kv: -kv[1])) or '…'
+            if not (a and a.get('pooled') and b and b.get('pooled')):
+                done = len(abl.get(ds, {}).get('finished', []))
+                out.append(f'| {SHORT[ds]} | {head(ds).replace("_", " ")} | {self.score(ds, "kfold", "ddtf-gl-pd", rank=False)} | running '
+                           f'({done}/{abl.get(ds, {}).get("n_folds", "…")} folds) | | | | {chosen} |')
+                continue
+            sa, sb = a['pooled'][head(ds)][0], b['pooled'][head(ds)][0]
+            p = p_value(ds, 'kfold', a, b, self.per_run)
+            ra = ranked(ds, 'kfold', self.res, alone='ddtf-gl-pd')
+            rb = ranked(ds, 'kfold', self.res, alone='ddtf-gl-pdx')
+            out.append(f'| {SHORT[ds]} | {head(ds).replace("_", " ")} | {sa:.3f} | **{sb:.3f}** | {sb - sa:+.3f} | {fmt_p(p) if p is not None else "–"} | '
+                       f'{ra.index(a) + 1} / {len(ra)} → {rb.index(b) + 1} / {len(rb)} | {chosen} |')
+        rows = [ds for ds in PDX if ds in abl]
+        if rows:
+            out += ['', '**Ablation: every candidate on every fold** (each candidate ran on every fold and seed; only the one chosen by inner '
+                    'CV in a fold enters the extended variant, so these test scores are not a selection)', '']
+            for ds in rows:
+                v = abl[ds]
+                out += [f'*{SHORT[ds]}* ({head(ds).replace("_", " ")}, K-fold; inner-CV selection by {v["selection_metric"].replace("_", " ")})', '',
+                        '| Candidate | K-fold score | Folds that chose it |', '|---|---|---|']
+                for c in v['candidates']:
+                    r = v['ablation'].get(c, {})
+                    sc = f'{r["pooled"][head(ds)]:.3f}' if r.get('pooled') else 'running'
+                    n = sum(1 for x in v['chosen'].values() if x == c)
+                    out.append(f'| {CAND.get(c, c)} | {sc} | {n} / {v["n_folds"]} |')
+                out.append('')
+        return '\n'.join(out).rstrip()
+
+    def cheap(self):
+        """For each setting: the best dDTF-GL variant and the variant with the fewest FLOPs at the same rank."""
+        out = ['| Setting | Best dDTF-GL variant (rank alone) | Score | MFLOPs | Fewest FLOPs at the same rank | Score (p against the best) | MFLOPs '
+               '| FLOPs |', '|---|---|---|---|---|---|---|---|']
+        for ds in DATASETS:
+            bc = cheapest_same_rank(self, ds)
+            if bc is None:
+                continue
+            (rk, n, bv, bs, bf, br), (_, _, cv, cs, cf, cr) = bc
+            if cv == bv:
+                out.append(f'| {SHORT[ds]} | {MLABEL[bv]} ({rk} / {n}) | {bs:.3f} | {fmt_mflops(bf)} | the same (already the cheapest) | | | |')
+                continue
+            p = p_value(ds, 'kfold', br, cr, self.per_run)
+            out.append(f'| {SHORT[ds]} | {MLABEL[bv]} ({rk} / {n}) | {bs:.3f} | {fmt_mflops(bf)} | {MLABEL[cv]} ({rk} / {n}) | {cs:.3f} '
+                       f'({fmt_p(p) if p is not None else "–"}) | {fmt_mflops(cf)} | ÷{bf / cf:,.0f} |')
+        return '\n'.join(out)
+
     def ddtf_variants(self):
         out = ['| Variant (as in the tables) | From | Feature blocks | How the blocks are chosen | Chain after the features | Chosen on | Under '
                'subject K-fold |', '|---|---|---|---|---|---|---|']
@@ -357,7 +529,7 @@ class Tables:
                 'never saw its subject), mean ± SD over seeds; rank among the models with a result; Wilcoxon signed-rank test (two-sided; exact for up to 50 pairs with no ties or zero differences, otherwise the normal approximation with tie correction) over the '
                 '(seed, fold) runs both models have (none below 6 pairs).',
                 '- **LOSO** (where shown): the same, one subject per test fold, seed 0, tests over subjects.'] + \
-              [f'- **{EXPLAIN[k][0]}:** {EXPLAIN[k][1]}' for k in ('metric', 'seeds', 'strata')]
+              [f'- **{EXPLAIN[k][0]}:** {EXPLAIN[k][1]}' for k in ('windows', 'metric', 'seeds', 'strata')]
         return '\n'.join(out)
 
     def status(self):
@@ -366,7 +538,7 @@ class Tables:
             missing = []
             for ds in DATASETS:
                 for m in MODELS:
-                    if na(m, ds) == 'n.a.':
+                    if na(m, ds) in ('n.a.', 'not run') or (m == 'ddtf-gl-pdx' and proto == 'loso'):     # the extension: K-fold only
                         continue
                     if m == 'lseqsleepnet' and ds.startswith('STEW') and proto == 'kfold':
                         continue                  # its STEW K-fold runs are l-seqsleepnet/experiments/stew-offlabel
@@ -380,7 +552,7 @@ class Tables:
 def main():
     t = Tables(sys.argv[1])
     blocks = {name: getattr(t, name.replace('-', '_'))() for name in ('kfold-setting', 'ddtf-variants', 'overview', 'by-dataset', 'ddtf',
-                                                                       'ddtf-alone', 'ranks', 'status')}
+                                                                       'ddtf-alone', 'pdx', 'cheap', 'ranks', 'status')}
     files = sys.argv[sys.argv.index('--write') + 1:] if '--write' in sys.argv else []
     if not files:
         for k, v in blocks.items():
