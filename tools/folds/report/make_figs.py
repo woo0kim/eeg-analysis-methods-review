@@ -16,7 +16,7 @@ import numpy as np  # noqa: E402
 
 REPO, OUT = sys.argv[1:3]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
-from summary_tables import DATASETS, MLABEL, MODELS, SHORT, Tables, head, na  # noqa: E402
+from summary_tables import DATASETS, MLABEL, MODELS, SHORT, Tables, best_setting, head, na  # noqa: E402
 
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
 fixed = json.load(open(os.path.join(REPO, 'tools/folds/fixed_split.json')))['scores']
@@ -97,4 +97,60 @@ fig.legend(handles=handles, loc='lower center', ncol=6, frameon=False, fontsize=
 fig.tight_layout(rect=(0, 0.07, 1, 1))
 fig.savefig(os.path.join(OUT, 'fig_slopes.png'), facecolor=SURF)
 plt.close(fig)
+
+# ---- Figure C: the best dDTF-GL setting and every other method, rank against FLOPs (added 2026-12-07) ----
+# one panel per dataset; y: rank alone with the other methods (1 at the top), x: inference MFLOPs per sample (log). The best dDTF-GL
+# setting (best rank, then fewer FLOPs) in the accent colour, every other method in the muted ink with a direct label; marker shape by
+# kind of model (a secondary encoding, so colour is never the only cue). Same numbers as SUMMARY.md / report Table 9.
+FAMILY = {'labram': ('s', 'foundation model'), 'cbramod': ('s', 'foundation model'), 'eegnet': ('o', 'small network, raw input'),
+          'conformer': ('o', 'small network, raw input'), 'bd-atcnet': ('o', 'small network, raw input'),
+          'bd-deepsleepnet': ('^', 'sleep model'), 'lseqsleepnet': ('^', 'sleep model'), 'dgcnn': ('D', 'spectral input (DGCNN)')}
+SHORTNAME = {'labram': 'LaBraM', 'cbramod': 'CBraMod', 'eegnet': 'EEGNet', 'conformer': 'Conformer', 'bd-atcnet': 'ATCNet',
+             'bd-deepsleepnet': 'DeepSleepNet', 'lseqsleepnet': 'L-SeqSleepNet', 'dgcnn': 'DGCNN'}
+def rank_flops(name, figsize, legend_h):
+    """Figure C at a given size (the report's square version, the deck's wide one)."""
+    fig, axes = plt.subplots(3, 3, figsize=figsize)
+    for ax, ds in zip(axes.flat, DATASETS):
+        bs = best_setting(t, ds)
+        if bs is None:
+            ax.set_visible(False)
+            continue
+        _, rows = bs
+        n = rows[0][1]
+        for rk, _, m, _, _, sc, f, dd in rows:
+            if f is None:
+                continue
+            if dd:
+                ax.scatter([f], [rk], s=70, color=ORANGE, edgecolors=SURF, linewidths=1.5, zorder=4)
+                lab = MLABEL[m].replace('dDTF-GL per-dataset set, extended', 'dDTF-GL per-dataset, ext.')
+                ax.annotate(lab, (f, rk), xytext=(7, 0), textcoords='offset points', va='center', fontsize=6.8, color=INK, fontweight='bold')
+            else:
+                ax.scatter([f], [rk], s=30, marker=FAMILY[m][0], color=MUTED, edgecolors=SURF, linewidths=1, zorder=3)
+                left = f > 300
+                ax.annotate(SHORTNAME[m], (f, rk), xytext=(-6 if left else 6, 0), textcoords='offset points', va='center',
+                            ha='right' if left else 'left', fontsize=6.3, color=MUTED)
+        ax.set_xscale('log')
+        ax.set_xlim(0.1, 20000)
+        ax.set_ylim(n + 0.7, 0.3)
+        ax.set_yticks(range(1, n + 1))
+        ax.set_title(SHORT[ds] + (' (κ)' if ds == 'SleepEDF' else ''), fontsize=8.5, color=INK, loc='left')
+        ax.grid(axis='x', color=GRID, lw=0.6); ax.set_axisbelow(True)
+        ax.tick_params(labelsize=6.5, length=0)
+        for sp in ('top', 'right', 'left'):
+            ax.spines[sp].set_visible(False)
+    for ax in axes[:, 0]:
+        ax.set_ylabel('rank (1 = best)', fontsize=7.5)
+    for ax in axes[-1, :]:
+        ax.set_xlabel('MFLOPs per sample (log)', fontsize=7.5)
+    handles = [plt.Line2D([], [], ls='', marker='o', ms=7, color=ORANGE, label='best dDTF-GL setting')] + \
+              [plt.Line2D([], [], ls='', marker=mk, ms=5, color=MUTED, label=lab)
+               for mk, lab in [('s', 'foundation model'), ('o', 'small network, raw input'), ('^', 'sleep model'), ('D', 'DGCNN (spectral input)')]]
+    fig.legend(handles=handles, loc='lower center', ncol=5, frameon=False, fontsize=7, bbox_to_anchor=(0.5, 0.0))
+    fig.tight_layout(rect=(0, legend_h, 1, 1), h_pad=1.2)
+    fig.savefig(os.path.join(OUT, name), facecolor=SURF, dpi=200)
+    plt.close(fig)
+
+
+rank_flops('fig_rank_flops.png', (7.2, 7.4), 0.035)
+rank_flops('fig_rank_flops_wide.png', (11.8, 5.0), 0.06)
 print('figures written to', OUT)

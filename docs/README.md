@@ -131,7 +131,13 @@ Notes on how the reports relate to the committed code:
   models first somewhere, 6 of 9 firsts within noise) and every network's Sleep-EDF-78 LOSO but L-SeqSleepNet's; the fixed-split
   "first place changes" count now compares only models with both scores. Revised on 2026-12-06 with compute: inference FLOPs per
   sample of every model and dDTF-GL variant (report Table 7, slide 10; `tools/count_flops.py`, `tools/flops_gl.py`) and, per setting,
-  the dDTF-GL variant with the fewest FLOPs at the best variant's rank (report Table 8, slide 11); the deck now has 14 slides.
+  the dDTF-GL variant with the fewest FLOPs at the best variant's rank (report Table 8, slide 11); the deck now has 14 slides. Revised on 2026-12-07
+  with the best dDTF-GL setting per dataset (best rank alone with the other methods; on equal rank, fewer FLOPs), its features and
+  settings, and every other method's input, rank and FLOPs (report Table 9; slides 12-13; SUMMARY.md), and drawn as rank against FLOPs
+  per dataset (report Figure C, slide 14; `docs/figures/subject-cv_rank_vs_flops.png` in SUMMARY.md), and the feature pool of the
+  dDTF-GL variants: every feature, in- or cross-channel, raw or generated, size, and which variant used it (report Appendix A, slide 17;
+  SUMMARY.md and methods/ddtf-gl/README.md); the deck now has 18 slides. Revised on 2026-12-08 with the XGBoost tuning of the
+  settings below the top three (BCI-IV-2a, Sleep-EDF-78): no gain and no rank change (a lead under report Table 6, a finding on slide 9).
 
 ## Templates
 

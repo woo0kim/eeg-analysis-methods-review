@@ -29,6 +29,7 @@ import argparse
 import json
 import os
 import shutil
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -40,6 +41,16 @@ from fs_cv import cv_dir
 from fs_perds import BASE, STAGES, TIE
 
 MODELS = {'strict': 'ddtf-gl-nested', 'loose': 'ddtf-gl-nested-g0', 'all': 'ddtf-gl-nested-all'}
+BIG = 10          # a configuration with this many blocks or more runs alone (2026-12-07: the all-blocks runs on PhysioNet-MI and SEED
+                  # need more memory than the other workers leave; scheduling only, the runs themselves are unchanged)
+_BIG = threading.Semaphore(1)
+
+
+def run_sized(target, feat, *args):
+    if len(feat.split('+')) < BIG:
+        return run(target, feat, *args)
+    with _BIG:
+        return run(target, feat, *args)
 
 
 def inner_dir(target, k, feat, chain, j):
@@ -70,7 +81,7 @@ class Search:
     def evaluate(self, pairs):
         """Run every (blocks, chain) on the inner folds; {pair: (score, log loss)}, (None, None) for a failed run."""
         a = self.a
-        futs = [self.pool.submit(run, a.target, f, c, 'none', a.outer, 0, a.threads, True, f'nested:{a.inner_k}:{j}',
+        futs = [self.pool.submit(run_sized, a.target, f, c, 'none', a.outer, 0, a.threads, True, f'nested:{a.inner_k}:{j}',
                                  inner_dir(a.target, a.outer, f, c, j), a.sub) for f, c in pairs for j in range(a.inner_k)]
         for fu in futs:
             fu.result()
@@ -172,7 +183,7 @@ class Search:
                         shutil.copy2(os.path.join(src, f), os.path.join(dst, f))
                 open(os.path.join(dst, 'source.txt'), 'w').write(f'same blocks and chain as {MODELS[twin]}: {src}\n')
         if not twin:
-            futs = [self.pool.submit(run, a.target, cur, chain, 'none', a.outer, s, a.threads, True, 'kfold',
+            futs = [self.pool.submit(run_sized, a.target, cur, chain, 'none', a.outer, s, a.threads, True, 'kfold',
                                      cv_dir(a.target, MODELS[label], a.outer, s)) for s in seeds]
             for fu in futs:
                 fu.result()

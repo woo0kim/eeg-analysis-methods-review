@@ -95,12 +95,12 @@ VARIANTS = [
          chain=CHAIN_TUNED + ', inside each fold', on='only the fold\'s non-test subjects',
          kfold='a chain of its own in every fold; tests whether all features beat a selection'),
     dict(model='ddtf-gl-nested-cheap', source='feature-search, nested (2026-12-06)', blocks='from the same 14',
-         choose='inside each fold, among every configuration the nested search scored (block sets and chains), the one with the fewest '
-                'FLOPs whose inner score is within 0.005 of the best (the search\'s own threshold; smaller differences are ties)',
+         choose='inside each fold, the nested search\'s own choice replaced by the configuration it scored with the fewest FLOPs whose '
+                'inner score is at most 0.002 below that choice\'s (never more FLOPs than the nested choice)',
          chain=CHAIN_TUNED + ', inside each fold', on='only the fold\'s non-test subjects',
          kfold='its own choice in every fold; tests whether a cheaper configuration keeps the rank'),
     dict(model='ddtf-gl-nested-cheap-tight', source='feature-search, nested (2026-12-06)', blocks='from the same 14',
-         choose='as the cost-aware variant, within 0.002 of the best inner score', chain=CHAIN_TUNED + ', inside each fold',
+         choose='as the cost-aware variant, with no inner score given up (tolerance 0)', chain=CHAIN_TUNED + ', inside each fold',
          on='only the fold\'s non-test subjects', kfold='its own choice in every fold'),
     dict(model='ddtf-gl-pdx', source='feature-search, extension (2026-12-04)',
          blocks='the per-dataset set\'s, plus at most: raw entropy / fractal / 1/f numbers per channel (ent) and phase coupling of every '
@@ -128,9 +128,9 @@ SHORTDEF = {    # the same, compact, for the report and deck tables: (feature bl
                           'the fold\'s non-test subjects only', 'its own choice in every fold'),
     'ddtf-gl-nested-all': ('all 14 (no block selection)', 'none; only the chain is tuned', 'tuned per fold',
                            'the fold\'s non-test subjects only', 'its own chain in every fold'),
-    'ddtf-gl-nested-cheap': ('from 14, per dataset and fold', 'fewest FLOPs within 0.005 of the best inner score', 'tuned per fold',
+    'ddtf-gl-nested-cheap': ('from 14, per dataset and fold', 'fewest FLOPs, inner score ≥ nested choice − 0.002', 'tuned per fold',
                              'the fold\'s non-test subjects only', 'its own choice in every fold'),
-    'ddtf-gl-nested-cheap-tight': ('from 14, per dataset and fold', 'fewest FLOPs within 0.002 of the best inner score', 'tuned per fold',
+    'ddtf-gl-nested-cheap-tight': ('from 14, per dataset and fold', 'fewest FLOPs, inner score ≥ nested choice', 'tuned per fold',
                                    'the fold\'s non-test subjects only', 'its own choice in every fold'),
     'ddtf-gl-pdx': ('per-dataset set + new raw (ent, wpli) / generated (tangent space, CSP; Sleep: context, HMM)',
                     'one of 7 fixed candidates per fold (3-fold inner CV)', 'the per-dataset set\'s', 'the fold\'s non-test subjects only',
@@ -234,6 +234,231 @@ def cheapest_same_rank(t, ds):
     best = min(cand, key=lambda c: (c[0], -c[3]))
     cheap = min((c for c in cand if c[0] == best[0]), key=lambda c: (c[4], -c[3]))
     return best, cheap
+
+
+# the best dDTF-GL setting per dataset with every other method: features, settings, rank, FLOPs (added 2026-12-07)
+BLOCK = {'ddtf': 'dDTF connectivity maps', 'graph': 'graph summaries of the dDTF maps', 'spec': 'band power (window)',
+         'spect': 'band power per 1 s', 'wav': 'wavelet sub-band energy', 'wavt': 'wavelet energy per 1 s', 'wava': 'slow waveform < 4 Hz',
+         'ratio': 'band-power ratios', 'rtime': '1-s band power relative to the window', 'asym': 'left–right band-power asymmetry',
+         'stat': 'statistics (variance, Hjorth, line length, …)', 'statt': 'variance and Hjorth per 1 s', 'coh': 'coherence (channel pairs)',
+         'icoh': 'imaginary coherency (channel pairs)', 'ent': 'entropy / fractal / 1/f', 'wpli': 'wPLI (channel pairs)'}
+GEN = {'ts': 'tangent space of band covariances', 'csp': 'filter-bank CSP', 'ctx1': 'the ±1 neighbouring epochs',
+       'ctx2': 'the ±2 neighbouring epochs', 'hmm': 'HMM smoothing over the sequence'}
+PROJ = {'lnt': 'LNT', 'lda': 'LDA', 'svml': 'linear SVM', 'svmr': 'RBF SVM'}
+CHOSEN = {'ddtf-gl': 'fixed (the paper\'s settings)', 'ddtf-gl-plus': 'blocks and chain chosen per dataset on the fixed split\'s validation subjects',
+          'ddtf-gl-shared': 'one set for every dataset, chosen on the fixed splits\' validation subjects',
+          'ddtf-gl-pd': 'blocks and chain chosen per dataset on the fixed split\'s validation subjects',
+          'ddtf-gl-mi': 'one set chosen on the motor-imagery datasets\' validation subjects',
+          'ddtf-gl-pdx': 'per-dataset set + additions chosen in each fold by inner CV'}
+INPUT = {'BCIC-IV-2a': (22, '4-s trial'), 'PhysioNet-MI': (64, '4-s trial'), 'Mumtaz2016': (19, '5-s window'),
+         'MentalArithmetic': (20, '5-s window'), 'SleepEDF': (2, '30-s epoch'), 'SEED': (62, '1-s sample'), 'SEED-V': (62, '1-s sample'),
+         'STEW-rest': (14, '4-s window'), 'STEW-rating3': (14, '4-s window')}
+NETDESC = {'labram': 'raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG)', 'cbramod': 'raw EEG in 1-s patches per channel; '
+           'pre-trained (TUH EEG)', 'eegnet': 'raw EEG; learned temporal and spatial filters', 'conformer': 'raw EEG; convolution + '
+           'self-attention', 'bd-atcnet': 'raw EEG; convolution + attention + temporal convolution', 'bd-deepsleepnet': 'raw EEG; '
+           'two-scale CNN', 'lseqsleepnet': 'spectrograms through a learned filterbank', 'dgcnn': 'differential entropy, 5 bands per channel'}
+_FS_LOGS = os.path.normpath(os.path.join(HERE, '../../methods/ddtf-gl/experiments/feature-search/logs'))
+_CV_RUNS = os.path.normpath(os.path.join(HERE, '../../methods/ddtf-gl/experiments/subject-cv/logs/runs'))
+
+
+def chain_text(chain):
+    c = dict(kv.split('=') for kv in chain.split(';') if '=' in kv)
+    dft = float(c.get('dft', 1))
+    parts = ['all features' if dft >= 1 else f'DFT keeps {dft:.0%}'] + (['AXB'] if c.get('axb') in ('1', 'True', 'true') else [])
+    parts.append(' + '.join(PROJ.get(q, q) for q in c.get('proj', 'lnt').split('+')) + ' features')
+    parts.append(f"XGBoost (depth {c.get('depth', 3)}, {c.get('trees', 500)} trees)")
+    return ' → '.join(parts)
+
+
+def variant_setting(ds, m):
+    """(features, settings) of dDTF-GL variant m on ds, from its subject K-fold run (fold 0, seed 0)."""
+    if m == 'ddtf-gl':
+        return BLOCK['ddtf'], 'DFT keeps 50% → AXB → LNT features → XGBoost (depth 3, 500 trees)'
+    if m == 'ddtf-gl-plus':
+        f = os.path.join(_CV_RUNS, f'{ds}__kfold__fold000__ddtf-gl-plus__s0', 'log.txt')
+        mo = re.search(r'feat=([^;]+);(dft=[^;]+;axb=[^;]+;proj=[^;]+;depth=[^;]+;trees=[^;]+;lr=[^;\s]+)', open(f).read()) if os.path.exists(f) else None
+        if not mo:
+            return '–', '–'
+        return ', '.join(BLOCK.get(b, b) for b in mo.group(1).split('+')), chain_text(mo.group(2))
+    f = os.path.join(_FS_LOGS, ds, 'cv', f'{ds}__kfold__fold000__{m}__s0', 'metrics.json')
+    if not os.path.exists(f):
+        return '–', '–'
+    x = json.load(open(f))
+    feats = ', '.join(BLOCK.get(b, b) for b in x['feat'].split('+'))
+    gens = [g for g in (x.get('gen') or '').split(',') if g]
+    if gens:
+        feats += '; + ' + ', '.join(GEN.get(g, g) for g in gens)
+    if m == 'ddtf-gl-pdx':
+        feats += ' (fold 0\'s choice)'
+    return feats, chain_text(x['chain'])
+
+
+def method_input(ds, m):
+    C, w = INPUT[ds]
+    seq = '; 200-epoch sequences' if m == 'lseqsleepnet' else '; 20-epoch sequences' if ds == 'SleepEDF' else ''
+    hz = '200 Hz' if not ds.startswith('STEW') or m in ('labram', 'cbramod') else '128 Hz'
+    return f'{NETDESC[m]}; {C} channels × {w} at {hz}{seq}'
+
+
+def setting_line(ds):
+    d = json.load(open(os.path.join(HERE, ('STEW' if ds.startswith('STEW') else ds) + '.json')))
+    f = d['kfold'][{'STEW-rest': 'rest-task', 'STEW-rating3': 'rating3'}[ds]] if ds.startswith('STEW') else d['kfold']
+    n = len({x for fo in f for x in fo['test']})
+    seeds = '0' if ds == 'SleepEDF' else '0–4' if ds.startswith('STEW') else '0–2'
+    strata = {'Mumtaz2016': ', stratified by class', 'SleepEDF': ', stratified by age'}.get(ds, '')
+    metric = dict(balanced_acc='balanced accuracy', kappa='κ').get(head(ds), head(ds))
+    C, w = INPUT[ds]
+    return (f'subject K-fold, K = {len(f)} over {n} subjects (fold 0: {len(f[0]["train"])} train / {len(f[0]["val"])} validation / '
+            f'{len(f[0]["test"])} test){strata}; seeds {seeds}; score: {metric}, pooled over the folds, mean over seeds; samples: {w}, '
+            f'{C} channels')
+
+
+def best_setting(t, ds):
+    """The best dDTF-GL setting on ds (best rank alone with the other methods; equal rank: fewer FLOPs) and every other method:
+    (setting line, rows) with rows (rank, n, model, features, settings, score, mflops, is_ddtf), best first."""
+    bc = cheapest_same_rank(t, ds)
+    if bc is None:
+        return None
+    _, (rk, n, v, sc, mf_v, r) = bc
+    mf = load_flops()
+    h = head(ds)
+    rows = ranked(ds, 'kfold', t.res, alone=v)
+    out = []
+    for i, x in enumerate(rows):
+        m = x['model']
+        if m == v:
+            feats, sets = variant_setting(ds, m)
+            out.append((i + 1, len(rows), m, feats, f'{sets}; {CHOSEN.get(m, "")}', x['pooled'][h][0], mf_v, True))
+        else:
+            out.append((i + 1, len(rows), m, method_input(ds, m), 'its pipeline\'s recipe; best validation epoch',
+                        x['pooled'][h][0], mf(ds, m), False))
+    return setting_line(ds), out
+
+
+# the feature pool of the dDTF-GL variants (added 2026-12-07): every feature, what it is, in- / cross-channel, raw / generated, size, use
+# (code, name, what it is, channels, kind, time scale, size formula, BCI-IV-2a size, STEW size, pool)
+FEATURES = [
+    ('ddtf', 'dDTF connectivity maps', 'direct directed transfer function: an MVAR model fitted to the window (order by AIC), the transfer '
+     'function times the partial coherence, averaged over each of 5 bands (2–4, 4–8, 8–13, 13–32, 32–50 Hz)', 'cross-channel, directed (every '
+     'ordered pair)', 'raw', 'window', '5 C²', '2,205', '980', 'dDTF-GL (the paper)'),
+    ('graph', 'graph summaries of the dDTF maps', 'per channel and band: out-strength, in-strength, net flow, self-flow of the dDTF maps',
+     'cross-channel (node summary of the maps)', 'raw (from the maps)', 'window', '20 C', '420', '280', 'dDTF-GL+ (4)'),
+    ('spec', 'band power', 'log band power and relative band power in 5 bands (1–3, 4–7, 8–13, 14–30, 31–50 Hz)', 'in-channel', 'raw',
+     'window', '10 C', '210', '140', 'dDTF-GL+ (4)'),
+    ('spect', 'band power per 1 s', 'log band power in the 5 bands of each 1-s segment', 'in-channel', 'raw', '1-s segments', '5 C S', '420',
+     '280', 'dDTF-GL+ (4)'),
+    ('wav', 'wavelet sub-band energy', 'DWT (db4) down to the band below ~4 Hz; per sub-band: log energy, relative energy, kurtosis', 'in-channel',
+     'raw', 'window', '3 C (L + 1)', '378', '210', 'feature search (14)'),
+    ('wavt', 'wavelet energy per 1 s', 'log energy of each DWT sub-band in each 1-s part', 'in-channel', 'raw', '1-s segments', 'C (L + 1) S',
+     '504', '280', 'feature search (14)'),
+    ('wava', 'slow waveform', 'the DWT approximation coefficients themselves: the time-locked waveform below ~4 Hz', 'in-channel', 'raw',
+     'window (time course)', 'C T / 2^L', '525', '448', 'feature search (14)'),
+    ('ratio', 'band-power ratios', 'log power ratio of every pair of the 5 bands', 'in-channel', 'raw', 'window', '10 C', '210', '140',
+     'feature search (14)'),
+    ('rtime', 'relative 1-s band power', 'log band power of each 1-s segment minus that of the whole window (change within the window)',
+     'in-channel', 'raw', '1-s segments', '5 C S', '420', '280', 'feature search (14)'),
+    ('asym', 'left–right asymmetry', 'log band power left minus right for homologous channel pairs (C3 / C4, …), window and each 1-s segment',
+     'cross-channel (homologous pairs)', 'raw', 'window + 1-s segments', '5 P (1 + S)', '200', '175', 'feature search (14)'),
+    ('stat', 'statistics', 'log variance, skewness, kurtosis, Hjorth mobility and complexity, log line length, zero-crossing rate, log '
+     'peak-to-peak', 'in-channel', 'raw', 'window', '8 C', '168', '112', 'feature search (14)'),
+    ('statt', 'statistics per 1 s', 'log variance, Hjorth mobility and complexity of each 1-s segment', 'in-channel', 'raw', '1-s segments',
+     '3 C S', '252', '168', 'feature search (14)'),
+    ('coh', 'coherence', 'magnitude-squared coherence of every channel pair, mean over each band (Welch, 1-s segments)', 'cross-channel '
+     '(every pair, undirected)', 'raw', 'window', '5 C (C − 1) / 2', '1,050', '455', 'feature search (14)'),
+    ('icoh', 'imaginary coherency', 'magnitude of the imaginary part of coherency of every pair and band: blind to zero-lag volume conduction',
+     'cross-channel (every pair, undirected)', 'raw', 'window', '5 C (C − 1) / 2', '1,050', '455', 'feature search (14)'),
+    ('ent', 'entropy / fractal / 1/f', 'spectral entropy, 95% spectral edge, spectral centroid, 1/f exponent and offset, permutation entropy '
+     '(2 delays), Higuchi, Katz and Petrosian fractal dimension', 'in-channel', 'raw', 'window', '10 C', '210', '–', 'extension'),
+    ('wpli', 'weighted phase lag index', 'phase coupling of every channel pair and band, blind to zero-lag volume conduction', 'cross-channel '
+     '(every pair, undirected)', 'raw', 'window', '5 C (C − 1) / 2', '1,050', '–', 'extension'),
+    ('fbcov', 'band covariances', 'channel covariance of the band-passed window in 9 bands from 1 to 40 Hz; input to ts and csp only',
+     'cross-channel (every pair)', 'raw (not used directly)', 'window', '9 C (C + 1) / 2', '2,079', '–', 'extension'),
+    ('ts', 'tangent space', 'each band covariance whitened by the training subjects\' log-Euclidean mean and mapped by the matrix logarithm',
+     'cross-channel', 'generated (fitted on the training subjects)', 'window', '9 C (C + 1) / 2', '2,079', '–', 'extension'),
+    ('csp', 'filter-bank CSP', 'per band, spatial filters from the training subjects\' class covariances; log share of each filter\'s '
+     'variance', 'cross-channel (spatial filters)', 'generated (fitted on the training subjects)', 'window', '9 × 6 (2 classes), 9 × 4 K',
+     '144', '–', 'extension'),
+    ('ctx', 'neighbouring epochs', 'Sleep-EDF-78: the chosen blocks of the ±1 or ±2 neighbouring 30-s epochs inside the 20-epoch sequence the '
+     'networks see', 'as the blocks', 'context (raw features of the neighbours)', 'neighbouring epochs', '(2K + 1) × blocks', '–', '–',
+     'extension'),
+    ('lnt', 'LNT projections', 'Least-squares Normal Transform (the authors\' code): supervised linear projections of the selected features, '
+     'added to them', 'as the input', 'generated (fitted on the training subjects)', '–', '≈ F / 8 (2 classes), F / 4', '≈ 290', '≈ 85',
+     'every variant'),
+    ('lda', 'LDA / SVM decision values', 'linear discriminant, linear SVM, RBF SVM fitted on the selected features; their decision values '
+     '(out-of-fold, grouped by subject), one per class (one with 2 classes)', 'as the input', 'generated (fitted on the training subjects)',
+     '–', '1 or K each', '4 each', '1 each', 'tuned chains (dDTF-GL+ and later)'),
+]
+FEATURE_NOTES = ('C channels (BCI-IV-2a 21 for the maps, 22 elsewhere; STEW 14), S 1-s segments in the window (4 on both), L DWT levels '
+                 '(5 at 200 Hz, 4 at 128 Hz), P homologous left–right pairs, K classes, F features after selection. Not features: DFT '
+                 '(keeps the features with the best training-set class separation, a fraction of them) and AXB (keeps those an XGBoost on '
+                 'the training subjects gains from) select; HMM smoothing (Sleep-EDF-78, the extension) post-processes the probabilities.')
+
+
+def variant_blocks(ds, m):
+    """(blocks, generated, chain) of variant m's configuration on ds (subject K-fold, fold 0, seed 0), or None."""
+    if m == 'ddtf-gl':
+        return ['ddtf'], [], 'dft=0.5;axb=1;proj=lnt;depth=3;trees=500;lr=0.1'
+    if m == 'ddtf-gl-plus':
+        if ds.startswith('STEW'):          # STEW's K-fold runs are its earlier experiment's 7 folds
+            f = os.path.join(_CV_RUNS, '../../../stew-cbramod-pipeline/logs/runs',
+                             f'{ {"STEW-rest": "rest-task", "STEW-rating3": "rating3"}[ds]}__fold0__ddtf-gl-plus__s0', 'metrics.json')
+            if not os.path.exists(f):
+                return None
+            mo = re.search(r'feat=([^;]+);(.*)', json.load(open(f)).get('config', ''))
+            return (mo.group(1).split('+'), [], mo.group(2)) if mo else None
+        f = os.path.join(_CV_RUNS, f'{ds}__kfold__fold000__ddtf-gl-plus__s0', 'log.txt')
+        mo = re.search(r'feat=([^;]+);(dft=[^;]+;axb=[^;]+;proj=[^;]+;depth=[^;]+;trees=[^;]+;lr=[^;\s]+)', open(f).read()) if os.path.exists(f) else None
+        return (mo.group(1).split('+'), [], mo.group(2)) if mo else None
+    f = os.path.join(_FS_LOGS, ds, 'cv', f'{ds}__kfold__fold000__{m}__s0', 'metrics.json')
+    if not os.path.exists(f):
+        return None
+    x = json.load(open(f))
+    return x['feat'].split('+'), [g for g in (x.get('gen') or '').split(',') if g], x['chain']
+
+
+def feature_use():
+    """{feature code: {variant: [datasets]}} from the variants' configurations (the extension: every fold's choice)."""
+    use = {}
+
+    def add(code, v, ds):
+        use.setdefault(code, {}).setdefault(v, [])
+        if SHORT[ds] not in use[code][v]:
+            use[code][v].append(SHORT[ds])
+    for v in ('ddtf-gl', 'ddtf-gl-plus', 'ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx'):
+        for ds in DATASETS:
+            c = variant_blocks(ds, v)
+            if not c:
+                continue
+            blocks, gens, chain = c
+            for b in blocks:
+                add('graph' if b == 'graph' else b, v, ds)
+            proj = dict(kv.split('=') for kv in chain.split(';') if '=' in kv).get('proj', 'lnt').split('+')
+            if 'lnt' in proj:
+                add('lnt', v, ds)
+            if set(proj) & {'lda', 'svml', 'svmr'}:
+                add('lda', v, ds)
+    f = os.path.join(HERE, 'results', 'pdx_ablation.json')
+    if os.path.exists(f):
+        for ds, a in json.load(open(f)).items():
+            for cand in a.get('chosen', {}).values():
+                for part in (cand or '').split('+'):
+                    code = {'ctx1': 'ctx', 'ctx2': 'ctx'}.get(part, part)
+                    if code in ('ts', 'csp', 'wpli', 'ent', 'ctx'):
+                        add(code, 'ddtf-gl-pdx', ds)
+                        if code in ('ts', 'csp'):
+                            add('fbcov', 'ddtf-gl-pdx', ds)
+    return use
+
+
+def feature_rows():
+    use = feature_use()
+    rows = []
+    for code, name, what, chan, kind, time_, size, bci, stew, pool in FEATURES:
+        u = use.get(code, {})
+        used = '; '.join(f'{MLABEL[v].replace("dDTF-GL ", "")}: ' + (', '.join(d) if len(d) < 9 else 'all 9')
+                         for v, d in u.items()) if u else 'not chosen'
+        rows.append((code, name, what, chan, kind, time_, size, bci, stew, pool, used))
+    return rows
 
 
 def na(m, ds):
@@ -499,6 +724,43 @@ class Tables:
                        f'({fmt_p(p) if p is not None else "–"}) | {fmt_mflops(cf)} | ÷{bf / cf:,.0f} |')
         return '\n'.join(out)
 
+    def bestsetting(self):
+        """Per dataset: the best dDTF-GL setting (rank alone with the other methods, then FLOPs) and every other method."""
+        out = []
+        for ds in DATASETS:
+            bs = best_setting(self, ds)
+            if bs is None:
+                continue
+            line, rows = bs
+            out += [f'**{SHORT[ds]}** — {line}', '', '| Rank | Model | Features / input | Settings | Score | MFLOPs |', '|---|---|---|---|---|---|']
+            for rk, n, m, feats, sets, sc, f, dd in rows:
+                name = f'**{MLABEL[m]}**' if dd else MLABEL[m]
+                out.append(f'| {"**" + str(rk) + "**" if dd else rk} / {n} | {name} | {feats} | {sets} | {sc:.3f} | {fmt_mflops(f)} |')
+            out.append('')
+        return '\n'.join(out).rstrip()
+
+    def xgbtune(self):
+        f = os.path.join(self.col, 'xgb_tuning.json')
+        if not os.path.exists(f):
+            return 'running'
+        out = ['| Setting | Base | Metric | Base score | Tuned | Change (p) | Rank alone: before → after | Chosen in the '
+               'fold-seed runs | Best candidate with hindsight |', '|---|---|---|---|---|---|---|---|---|']
+        for o in json.load(open(f)):
+            ch = ', '.join(f'{c} ×{n}' for c, n in sorted(o['chosen'].items(), key=lambda kv: -kv[1]))
+            b, v = o['best_candidate']
+            out.append(f"| {SHORT[o['dataset']]} | {MLABEL[o['base']]} | {o['metric'].replace('_', ' ')} | {o['base_score']:.3f} | "
+                       f"{o['tuned_score']:.3f} | {o['tuned_score'] - o['base_score']:+.3f} ({fmt_p(o['p'])}) | "
+                       f"{o['rank_before'][0]} / {o['rank_before'][1]} → {o['rank_after'][0]} / {o['rank_after'][1]} | {ch} | "
+                       f"{'the base itself' if b == 'base' else b} {v:.3f} |")
+        return '\n'.join(out)
+
+    def features(self):
+        out = ['| Feature (code) | What it is | Channels | Raw / generated | Time scale | Numbers per sample | BCI-IV-2a | STEW | From | '
+               'Used by (variant: datasets) |', '|---|---|---|---|---|---|---|---|---|---|']
+        for code, name, what, chan, kind, time_, size, bci, stew, pool, used in feature_rows():
+            out.append(f'| **{name}** (`{code}`) | {what} | {chan} | {kind} | {time_} | {size} | {bci} | {stew} | {pool} | {used} |')
+        return '\n'.join(out + ['', FEATURE_NOTES])
+
     def ddtf_variants(self):
         out = ['| Variant (as in the tables) | From | Feature blocks | How the blocks are chosen | Chain after the features | Chosen on | Under '
                'subject K-fold |', '|---|---|---|---|---|---|---|']
@@ -552,7 +814,7 @@ class Tables:
 def main():
     t = Tables(sys.argv[1])
     blocks = {name: getattr(t, name.replace('-', '_'))() for name in ('kfold-setting', 'ddtf-variants', 'overview', 'by-dataset', 'ddtf',
-                                                                       'ddtf-alone', 'pdx', 'cheap', 'ranks', 'status')}
+                                                                       'ddtf-alone', 'pdx', 'xgbtune', 'cheap', 'bestsetting', 'features', 'ranks', 'status')}
     files = sys.argv[sys.argv.index('--write') + 1:] if '--write' in sys.argv else []
     if not files:
         for k, v in blocks.items():

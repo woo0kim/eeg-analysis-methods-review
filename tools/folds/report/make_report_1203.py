@@ -18,7 +18,8 @@ from lxml import etree
 REPO, FIGS, OUT = sys.argv[1:4]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
 from summary_tables import (CAND, DATASETS, DDTF as DDTF_ALL, EXPLAIN, HERE as FOLDS, MLABEL, MODELS, PDX, SHORT, SHORTDEF, Tables,  # noqa: E402
-                            cheapest_same_rank, flops_grid, fmt_mflops, fmt_p, head, load_flops, na, p_value, ranked)
+                            FEATURE_NOTES, best_setting, cheapest_same_rank, feature_rows, flops_grid, fmt_mflops, fmt_p, head,
+                            load_flops, na, p_value, ranked)
 
 DATE = '12/03/2026'
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
@@ -160,6 +161,7 @@ def figure(path, width_in=6.3):
     p = d.add_paragraph()                         # appended before sectPr
     p.alignment = 1
     p.paragraph_format.left_indent = Inches(0.5)
+    p.paragraph_format.keep_with_next = True      # the caption that follows stays on the figure's page
     p.add_run().add_picture(path, width=Inches(width_in))
 
 
@@ -409,6 +411,16 @@ if PDX_DONE:
          + ', and below only '
          + ', '.join(f'{MLABEL[r["model"]]} ({fmt_p(p_value("SleepEDF", "kfold", r, _sl, t.per_run))})' for r in _below)
          + f'. HMM smoothing alone reaches {ABL["SleepEDF"]["ablation"]["hmm"]["pooled"]["kappa"]:.3f}: the gap was context, not features.')
+    _xf = os.path.join(FOLDS, 'results', 'xgb_tuning.json')
+    if os.path.exists(_xf):
+        _x = json.load(open(_xf))
+        lead('XGBoost tuning does not help either.', 'Tuning the classifier of the settings below the top three (18 candidates: the base, '
+             'early stopping on the fold\'s validation subjects, 16 random settings of depth, min_child_weight, subsampling, L2 and class '
+             'weights; the best validation κ kept per fold and seed, as the networks keep their best epoch): '
+             + '; '.join(f"{SHORT[o['dataset']]} {MLABEL[o['base']].replace('dDTF-GL ', '')} {o['base_score']:.3f} → {o['tuned_score']:.3f} "
+                         f"({fmt_p(o['p'])}, rank {o['rank_before'][0]} → {o['rank_after'][0]})" for o in _x)
+             + f". The best candidate with hindsight adds at most {max(o['best_candidate'][1] - o['base_score'] for o in _x):.3f}: the "
+             'classifier is not the bottleneck.')
     lead('Motor imagery and MentalArithmetic: no gain.', 'Tangent-space and CSP features, the standard motor-imagery features, score '
          'below the per-dataset set across subjects on both motor-imagery datasets, and the folds mostly kept the set alone or added the '
          f'entropy block. On MentalArithmetic the folds split between CSP and tangent space, which score '
@@ -460,6 +472,30 @@ lead('The rank holds with fewer FLOPs on ' + f'{kept} of 9 settings.', 'The scor
      'choice made inside each fold (the cheapest configuration within the search\'s own 0.005 tolerance of the best inner score) is '
      'running with the nested search.')
 
+# the best dDTF-GL setting per dataset with every method (added 2026-12-07)
+para(T_SUB, 'Best dDTF-GL setting per dataset, with every method')
+rows, bold = [], []
+for ds in DATASETS:
+    bs = best_setting(t, ds)
+    if bs is None:
+        continue
+    line, mrows = bs
+    bold.append(len(rows))
+    rows.append([SHORT[ds], '', '', '', line, ''])
+    for rk, n, m, feats, sets, sc, f, dd in mrows:
+        if dd:
+            bold.append(len(rows))
+        rows.append([MLABEL[m], f'{rk} / {n}', f'{sc:.3f}', fmt_mflops(f), feats, sets])
+caption('Table 9. For each dataset (bold row: its subject K-fold setting) the dDTF-GL setting with the best rank alone with the other '
+        'methods (on equal rank, the one with fewer FLOPs; bold), its features and settings, and every other method with its input, rank '
+        'and score on the same ranking and its FLOPs (inference per sample, Table 7). The setting is picked from the test results (each '
+        'variant\'s own configuration was chosen on validation subjects): what the family can reach, not one procedure\'s result.')
+table(['Model', 'Rank', 'Score', 'MFLOPs', 'Features / input', 'Settings'], rows, [1500, 550, 600, 850, 2900, 2800], bold_rows=bold)
+figure(os.path.join(FIGS, 'fig_rank_flops.png'), 6.4)
+caption('Figure C. Table 9 drawn: for each dataset the rank alone with the other methods (1 = best, top) against inference FLOPs per '
+        'sample (log scale); the best dDTF-GL setting in orange, every other method in grey with its name, marker shape by kind of model. '
+        'Up and to the left is better: higher rank at lower cost.')
+
 para(T_SUB, 'What changed from the fixed splits')
 figure(os.path.join(FIGS, 'fig_slopes.png'), 6.4)
 caption('Figure B. Score on the fixed split (left) and under subject K-fold (right; Table 1) for every model, per dataset; the dDTF-GL '
@@ -496,6 +532,17 @@ else:
 para(T_PLAN, 'dDTF-GL: the nested per-dataset search (tuned inside each K-fold fold, so no configuration sees a test subject) on CARC; '
      'the per-dataset search on SEED-V and STEW 3-level (running).')
 para(T_PLAN, 'Rewrite the review paper\'s results on subject K-fold.')
+
+# ---------------- appendix: the feature pool (added 2026-12-07) ----------------
+section('Appendix A. The feature pool')
+caption('Table A1. Every feature the dDTF-GL variants draw on. Channels: computed within each channel or between channels. Raw: computed from '
+        'each window alone, no fitting; generated: fitted on the training subjects of a run, then applied to every sample. Size: numbers '
+        'per sample (BCI-IV-2a / STEW). Used by: the variant\'s subject K-fold configuration (the extension: every fold\'s choice). '
+        + FEATURE_NOTES)
+rows = [[f'{name} ({code})', what, chan, kind, time_, f'{size} ({bci} / {stew})', pool, used]
+        for code, name, what, chan, kind, time_, size, bci, stew, pool, used in feature_rows()]
+table(['Feature (code)', 'What it is', 'Channels', 'Raw / generated', 'Time scale', 'Size (BCI-IV-2a / STEW)', 'From', 'Used by'], rows,
+      [1250, 2200, 1050, 1000, 750, 1050, 850, 1650])
 
 d.save(OUT)
 print('wrote', OUT)

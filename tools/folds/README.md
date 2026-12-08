@@ -89,6 +89,7 @@ python tools/folds/write_method_docs.py tools/folds/results
 python tools/build_results_index.py
 # figures, report, deck (python-docx, python-pptx, matplotlib); the deck regenerates from its own previous version
 python tools/folds/report/make_figs.py . <figs>
+cp <figs>/fig_rank_flops.png docs/figures/subject-cv_rank_vs_flops.png     # the figure SUMMARY.md shows (rank against FLOPs)
 python tools/folds/report/make_report.py . <figs> docs/reports/subject-cv/<date>_subject-cv_weekly-report.docx
 python tools/folds/report/make_deck.py . <figs> docs/reports/subject-cv/2026-11-29_subject-cv_weekly-slides.pptx \
     docs/reports/subject-cv/<date>_subject-cv_weekly-slides.pptx

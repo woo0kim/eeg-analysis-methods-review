@@ -15,7 +15,8 @@ from pptx.util import Inches, Pt
 REPO, FIGS, BASE, OUT = sys.argv[1:5]
 sys.path.insert(0, os.path.join(REPO, 'tools/folds'))
 from summary_tables import (CAND, DATASETS, EXPLAIN, HERE as FOLDS, MLABEL, MODELS, PDX, SHORT, SHORTDEF, Tables,  # noqa: E402
-                            cheapest_same_rank, flops_grid, fmt_mflops, fmt_p, head, load_flops, na, p_value, ranked)
+                            FEATURES, best_setting, cheapest_same_rank, feature_use, flops_grid, fmt_mflops, fmt_p, head,
+                            load_flops, na, p_value, ranked)
 
 t = Tables(os.path.join(REPO, 'tools/folds/results'))
 N_NET = sum(1 for r in json.load(open(os.path.join(REPO, 'tools/folds/results/runs.json')))
@@ -40,8 +41,9 @@ def pbest(ds, m):
 
 prs = Presentation(BASE)
 S = list(prs.slides)
-assert len(S) == 14, ('the base deck has 14 slides since 2026-12-06 (slide 9: the per-dataset set, extended; 10-11: FLOPs), made '
-                      'by duplicating slide 9 with the pptx skill\'s add_slide.py')
+assert len(S) == 18, ('the base deck has 18 slides since 2026-12-07 (slide 9: the per-dataset set, extended; 10-11: FLOPs; 12-13: the '
+                      'best dDTF-GL setting per dataset; 14: rank against FLOPs; 17: appendix, the feature pool), made by duplicating '
+                      'slides with the pptx skill\'s add_slide.py')
 
 
 def shape(slide, name):
@@ -390,6 +392,11 @@ if PDX_DONE:
         ('Sleep-EDF-78:', f'every fold chose the ±2-epoch context: κ {score("SleepEDF", "ddtf-gl-pd"):.3f} → {score("SleepEDF", "ddtf-gl-pdx"):.3f}, '
          f'level with {", ".join(_lev[:-1]) + " and " + _lev[-1] if len(_lev) > 1 else _lev[0]}; below only ' + ', '.join(f'{MLABEL[r["model"]]} ({fmt_p(p_value("SleepEDF", "kfold", r, _sl, t.per_run))})' for r in _blw) + '.'),
         ('Motor imagery:', 'no gain; tangent space and CSP score below the set alone across subjects.'),
+        ('XGBoost tuning (18 settings, chosen on validation):', (lambda x: (', '.join(
+            f"{SHORT[o['dataset']]} {MLABEL[o['base']].replace('dDTF-GL ', '').replace('per-dataset set, extended', 'extended')} "
+            f"{o['tuned_score'] - o['base_score']:+.3f}".replace('-0.', '−0.') for o in x) + '; ranks unchanged.') if x else 'running.')(
+            json.load(open(os.path.join(FOLDS, 'results', 'xgb_tuning.json'))) if os.path.exists(os.path.join(FOLDS, 'results',
+                                                                                                              'xgb_tuning.json')) else [])),
         ('MentalArithmetic:', f'folds split between CSP ({ABL["MentalArithmetic"]["ablation"]["csp"]["pooled"]["balanced_acc"]:.3f} over all '
          f'folds) and tangent space ({ABL["MentalArithmetic"]["ablation"]["ts"]["pooled"]["balanced_acc"]:.3f}): selection noise with '
          '~10 subjects per inner group (ablation scores, not a selection).')])
@@ -458,8 +465,90 @@ takeaway(s, 'the rank rarely needs the expensive configuration.')
 s.notes_slide.notes_text_frame.text = ('Same rank = the same rank alone with the other methods under subject K-fold. Score Δ: cheaper minus '
                                        'best variant; p: Wilcoxon over the (seed, fold) runs.')
 
-# 12 LOSO so far
+# 12 the best dDTF-GL setting per dataset (added 2026-12-07)
 s = S[11]
+set_text(shape(s, 'Title'), 'Best dDTF-GL setting per dataset')
+set_text(shape(s, 'Subtitle'), 'Best rank alone with the other methods (equal rank: fewer FLOPs); its features and settings; K-fold setting: slide 3')
+BEST = {ds: best_setting(t, ds) for ds in DATASETS}
+rows = []
+for ds in DATASETS:
+    if BEST[ds] is None:
+        continue
+    r = next(x for x in BEST[ds][1] if x[7])
+    rows.append([SHORT[ds], MLABEL[r[2]].replace('dDTF-GL per-dataset set, extended', 'per-dataset, ext.').replace('dDTF-GL ', ''), r[3],
+                 r[4].split('; ')[0], f'{r[5]:.3f}', f'{r[0]} / {r[1]}', fmt_mflops(r[6])])
+table(s, ['Setting', 'dDTF-GL setting', 'Features', 'Chain', 'Score', 'Rank', 'MFLOPs'], rows, [0.85, 0.95, 2.05, 1.6, 0.42, 0.42, 0.5],
+      size=5.8, y=1.1)
+set_text(shape(s, 'Header'), 'What it shows')
+_first = [SHORT[ds] for ds in DATASETS if BEST[ds] and next(x for x in BEST[ds][1] if x[7])[0] == 1]
+set_lead(shape(s, 'Findings'), [
+    (f'First on {len(_first)} of 9:', ', '.join(_first) + '.'),
+    ('Cheap:', 'every best setting here needs ' + (lambda v: f'{fmt_mflops(min(v))}–{fmt_mflops(max(v))}')(
+        [next(x for x in BEST[d][1] if x[7])[6] for d in DATASETS if BEST[d]]) + ' MFLOPs per sample'
+     + ('; none uses the dDTF maps.' if not any('dDTF' in next(x for x in BEST[d][1] if x[7])[3] for d in DATASETS if BEST[d]) else '.')),
+    ('Picked from the test results:', 'what the family can reach; the nested search gives one procedure\'s number.')])
+takeaway(s, 'a few band-power, wavelet and coherence features carry the state tasks at a fraction of a network\'s compute.')
+s.notes_slide.notes_text_frame.text = ('Features: the feature types of the setting\'s configuration (fold 0, seed 0); chain: projections and '
+                                       'XGBoost; the full table, with every method\'s input: SUMMARY.md and report Table 9.')
+
+# 13 every method by dataset: rank and FLOPs (added 2026-12-07)
+
+
+def mf_range(ms):
+    _m = load_flops()
+    v = [_m(d, m) for d in DATASETS for m in ms if _m(d, m) is not None]
+    return f'{fmt_mflops(min(v))}–{fmt_mflops(max(v))}'
+
+
+s = S[12]
+set_text(shape(s, 'Title'), 'Every method by dataset: rank and FLOPs')
+set_text(shape(s, 'Subtitle'), 'Rank alone with the best dDTF-GL setting (slide 12) · MFLOPs per sample; subject K-fold (slide 3)')
+hdr = ['Model'] + [SHORT[ds].replace('MentalArithmetic', 'Arithmetic').replace('Mumtaz2016', 'Mumtaz').replace('Sleep-EDF-78', 'Sleep-EDF')
+                   for ds in DATASETS]
+others = [m for m in MODELS if not m.startswith('ddtf')]
+grid = [['Best dDTF-GL setting']]
+for ds in DATASETS:
+    r = next(x for x in BEST[ds][1] if x[7]) if BEST[ds] else None
+    grid[0].append(f'{r[0]} · {fmt_mflops(r[6])}' if r else '–')
+for m in others:
+    row = [MLABEL[m]]
+    for ds in DATASETS:
+        r = next((x for x in BEST[ds][1] if x[2] == m), None) if BEST[ds] else None
+        row.append(f'{r[0]} · {fmt_mflops(r[6])}' if r else 'n.a.')
+    grid.append(row)
+table(s, hdr, grid, [1.3] + [0.6] * 9, size=6, y=1.1)
+set_text(shape(s, 'Header'), 'What it shows')
+set_lead(shape(s, 'Findings'), [
+    ('Each cell:', 'rank among the 8 methods (9 on Sleep-EDF) · MFLOPs per sample.'),
+    ('Cost per sample:', f'foundation models {mf_range(("labram", "cbramod"))}, the other networks '
+     f'{mf_range(("eegnet", "conformer", "bd-atcnet", "bd-deepsleepnet", "lseqsleepnet", "dgcnn"))} MFLOPs.'),
+    ('Same ranking as slide 12:', 'the best dDTF-GL setting and the other methods, no other dDTF-GL variant.')])
+takeaway(s, f'rank and cost side by side: the best dDTF-GL setting is first on {len(_first)} of 9 settings.')
+s.notes_slide.notes_text_frame.text = 'Ranks from the subject K-fold scores; FLOPs: tools/count_flops.py and tools/flops_gl.py.'
+
+# 14 Figure C: rank against FLOPs (added 2026-12-07)
+s = S[13]
+set_text(shape(s, 'Title'), 'Rank against compute, per dataset')
+set_text(shape(s, 'Subtitle'), 'Rank alone with the other methods (1 = best, top) against inference MFLOPs per sample (log); the best dDTF-GL '
+         'setting (slide 12) in orange')
+fr = shape(s, 'Frame')
+fr.left, fr.top, fr.width, fr.height = Inches(0.35), Inches(0.98), Inches(12.6), Inches(5.3)
+for nm in ('Header', 'Findings'):              # absent when the base deck is this script's own earlier output
+    for sh in [x for x in s.shapes if x.name.startswith(nm)]:
+        sh._element.getparent().remove(sh._element)
+picture(s, os.path.join(FIGS, 'fig_rank_flops_wide.png'))
+_cheaper = set()
+for ds in DATASETS:
+    if BEST[ds]:
+        _b = next(x for x in BEST[ds][1] if x[7])
+        _cheaper |= {MLABEL[x[2]] for x in BEST[ds][1] if not x[7] and x[6] is not None and x[6] < _b[6]}
+takeaway(s, f'up and to the left is better: the best dDTF-GL setting is first on {len(_first)} of 9 datasets, and '
+         + (f'only {" and ".join(sorted(_cheaper))} is ever cheaper.' if 0 < len(_cheaper) <= 2 else 'among the cheapest methods everywhere.'))
+s.notes_slide.notes_text_frame.text = ('Figure C (tools/folds/report/make_figs.py): the numbers of slides 12-13 and report Table 9. Marker '
+                                       'shape: kind of model; every other method in grey with its name.')
+
+# 15 LOSO so far
+s = S[14]
 set_text(shape(s, 'Title'), 'LOSO so far, next to K-fold')
 set_text(shape(s, 'Subtitle'), 'Score (rank / n among the models done); LOSO for the new settings and several networks still running')
 rows = []
@@ -475,8 +564,8 @@ set_lead(shape(s, 'Findings'), [
     ('Next:', 'the new settings\' LOSO (716 runs) and the remaining networks, then both protocols side by side.')])
 takeaway(s, 'K-fold is the protocol; LOSO is reported next to it as it completes.')
 
-# 13 conclusion
-s = S[12]
+# 16 conclusion
+s = S[15]
 set_text(shape(s, 'Subtitle'), 'Subject K-fold complete; the dDTF-GL feature-search settings ranked with every model; LOSO under way')
 finds = [sh for sh in s.shapes if sh.name.startswith('Findings')]
 set_lead(finds[0], [
@@ -495,5 +584,28 @@ set_lead(finds[1], [
     ('dDTF-GL:', 'the nested search (tuned inside each K-fold fold, so no configuration sees a test subject) on CARC.'),
     ('Paper:', 'rewrite the review\'s results on subject K-fold.')])
 takeaway(s, 'searched features make the no-network chain competitive on state tasks; the search itself must move inside the folds.')
+# 17 appendix: the feature pool (added 2026-12-07)
+s = S[16]
+set_text(shape(s, 'Title'), 'Appendix: the feature pool of the dDTF-GL variants')
+set_text(shape(s, 'Subtitle'), 'Raw: computed from each window alone; generated: fitted on a run\'s training subjects; size on BCI-IV-2a; '
+         'descriptions: report Appendix A')
+for nm in ('Header', 'Findings'):              # absent when the base deck is this script's own earlier output
+    for sh in [x for x in s.shapes if x.name.startswith(nm)]:
+        sh._element.getparent().remove(sh._element)
+_use = feature_use()
+_short = {'ddtf-gl': 'dDTF-GL', 'ddtf-gl-plus': 'GL+', 'ddtf-gl-shared': 'shared', 'ddtf-gl-pd': 'per-dataset', 'ddtf-gl-mi': 'MI set',
+          'ddtf-gl-pdx': 'extended'}
+rows = [[f'{name} ({code})', chan, kind.replace(' (fitted on the training subjects)', ' (fitted)'), time_, size, bci, pool,
+         ', '.join(f'{_short[v]} ({len(d)})' for v, d in _use.get(code, {}).items()) or 'not chosen']
+        for code, name, what, chan, kind, time_, size, bci, stew, pool in FEATURES]
+_gf = table(s, ['Feature (code)', 'Channels', 'Raw / generated', 'Time scale', 'Size', 'BCI-IV-2a', 'From',
+                'Used by (variant: number of datasets)'], rows, [2.2, 2.1, 1.6, 1.25, 1.3, 0.75, 1.3, 2.1], x=0.35, y=1.05, size=6)
+for _r in _gf.table.rows:                      # 23 rows: tighter than table()'s 0.25 in, so the takeaway stays clear
+    _r.height = Inches(0.2)
+takeaway(s, 'in-channel band power, wavelet and waveform features dominate the chosen sets; the dDTF maps themselves only in dDTF-GL and '
+         'dDTF-GL+ (their graph summaries also in the per-dataset set on Mumtaz2016 and SEED-V).')
+s.notes_slide.notes_text_frame.text = ('Feature pool: tools/folds/summary_tables.py FEATURES; full table with descriptions: SUMMARY.md "The feature '
+                                       'pool" and report Appendix A.')
+
 prs.save(OUT)
 print('wrote', OUT)

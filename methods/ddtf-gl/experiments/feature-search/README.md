@@ -229,6 +229,17 @@ BCI-IV-2a 0.501 → 0.495 (p = 0.11); MentalArithmetic 0.652 → 0.632 (p = 0.60
 score 0.690 and 0.631 over all folds in the ablation). The full table and ablation:
 [SUMMARY.md, The per-dataset set, extended](../../../../SUMMARY.md#the-per-dataset-set-extended).
 
+## XGBoost tuning (2026-12-08)
+
+For the two settings where the best variant stays below the top three (BCI-IV-2a: the shared and per-dataset sets; Sleep-EDF-78: the
+per-dataset set with the ±2-epoch context), [code/fs_xgb.py](code/fs_xgb.py) tunes only the XGBoost classifier: the base unchanged,
+early stopping alone, and 16 settings drawn once with a pinned seed (depth, min_child_weight, subsample, colsample_bytree, L2, class
+weights; learning rate 0.03, up to 3,000 trees, early stopping on the fold's validation subjects, `gl_plus.fit_predict(xgb=, es_eval=)`,
+`fs_run.py --xgb`). Each fold and seed keeps the candidate with the best validation κ (models `ddtf-gl-*-xgb`); every candidate's runs
+are in `logs/<target>/xgbtune/`, the per-fold records in `results/xgbtune/`. Result: no gain and no rank change (BCI-IV-2a 0.500 →
+0.496 and 0.501 → 0.503, Sleep-EDF-78 κ 0.738 → 0.736; p ≥ 0.17); with hindsight the best candidate adds at most 0.004
+([SUMMARY.md](../../../../SUMMARY.md#xgboost-tuning-bci-iv-2a-sleep-edf-78), `tools/folds/xgb_summary.py`).
+
 ## Caveats
 
 - The shared set's chain is fixed. The per-dataset search tunes it on top: there the chain adds at most +0.010, so the shared set's

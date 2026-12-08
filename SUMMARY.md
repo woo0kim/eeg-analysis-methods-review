@@ -85,11 +85,49 @@ validation subjects, and are run unchanged in every K-fold fold; only the nested
 | **dDTF-GL+ per dataset, nested** | feature-search, nested (2026-12-04) | from the same 14 | per dataset and per K-fold fold: the per-dataset set's greedy search and chain stages, scored by 3-fold cross-validation over the fold's own training and validation subjects | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | a configuration of its own in every fold; no test subject is used to choose |
 | **dDTF-GL+ per dataset, nested, no threshold** | feature-search, nested (2026-12-04) | from the same 14 | as the nested variant, but blocks are added while they raise the inner score at all (no 0.005 threshold; up to 7 blocks) | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | a configuration of its own in every fold; tests whether more blocks help |
 | **dDTF-GL+ all blocks, nested** | feature-search, nested (2026-12-04) | every block the dataset has (up to 14) | no block selection; the chain stages (including how many individual features DFT keeps) are tuned inside each fold | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | a chain of its own in every fold; tests whether all features beat a selection |
+| **dDTF-GL+ per dataset, nested, cost-aware** | feature-search, nested (2026-12-06) | from the same 14 | inside each fold, the nested search's own choice replaced by the configuration it scored with the fewest FLOPs whose inner score is at most 0.002 below that choice's (never more FLOPs than the nested choice) | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | its own choice in every fold; tests whether a cheaper configuration keeps the rank |
+| **dDTF-GL+ per dataset, nested, cost-aware (tight)** | feature-search, nested (2026-12-06) | from the same 14 | as the cost-aware variant, with no inner score given up (tolerance 0) | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate), inside each fold | only the fold's non-test subjects | its own choice in every fold |
 | **dDTF-GL per-dataset set, extended** | feature-search, extension (2026-12-04) | the per-dataset set's, plus at most: raw entropy / fractal / 1/f numbers per channel (ent) and phase coupling of every channel pair (wpli); generated tangent-space and CSP features of the band covariances (fitted on the fold's training subjects); Sleep-EDF-78: the neighbouring epochs inside the 20-epoch sequence the networks see, and HMM smoothing | one of 7 candidates fixed in advance (the per-dataset set alone or with these additions), per fold, by 3-fold inner cross-validation | tuned per dataset in three stages: projection features (LNT, LDA, linear / RBF SVM), feature counts (DFT 10–100%, AXB on / off), XGBoost (depth, trees, learning rate) (the per-dataset set's) | only the fold's non-test subjects | its own choice in every fold; run where the per-dataset set ranked third or lower: BCI-IV-2a, PhysioNet-MI, MentalArithmetic, Sleep-EDF-78 |
 
 - **Blocks (feature types):** a block is one type of feature, computed the same way for every channel, band or 1-s segment, so it gives many numbers (features) per EEG window: on BCI-IV-2a's 21 channels, band power over the window is 210 numbers, wavelet energy 378, coherence 1,050, the dDTF maps 2,205. A variant's input is its blocks joined together. The choice is made at two levels: the searches add or drop whole blocks (all of a feature type or none); inside the chain, the DFT step can then keep only the most discriminant individual numbers (dDTF-GL keeps 50%). dDTF-GL+ chooses from 4: the dDTF connectivity maps, their graph summaries, band power over the window, and band power per 1-s segment. The feature search's pool of 14 adds 10: wav (wavelet sub-band energy), wavt (wavelet energy per segment), wava (the slow waveform below ~4 Hz), ratio (band-power ratios), rtime (1-s band power relative to the window), asym (left–right asymmetry), stat (statistics: variance, skewness, kurtosis, Hjorth parameters, line length…), statt (statistics per 1-s segment), coh (coherence between channel pairs), icoh (imaginary coherency). "1–3 of 14": the per-dataset search kept one to three blocks per dataset (Mumtaz2016: graph; STEW 2-class: wav + coh; BCI-IV-2a: wava + rtime + asym).
 - **Nested:** the per-dataset search (blocks from the 14, then the chain) repeated inside every K-fold fold: the configuration is chosen by 3-fold cross-validation over that fold's training and validation subjects only, then trained on the fold's training subjects and tested on its test subjects. The selection loop sits inside the evaluation loop, so no configuration is chosen with a subject it is tested on; the other tuned variants were chosen once, on the fixed splits.
 <!-- /folds:ddtf-variants -->
+
+### The feature pool
+
+Every feature the dDTF-GL variants draw on: what it is, whether it is computed within each channel or between channels, whether it is
+raw (computed from each window alone, no fitting) or generated (fitted on the training subjects of a run, then applied to every
+sample), its time scale and size, where it comes from (dDTF-GL, dDTF-GL+'s four blocks, the feature search's fourteen, the extension),
+and which variant chose it on which datasets (the variant's subject K-fold configuration; the extension: every fold's choice).
+
+<!-- folds:features -->
+| Feature (code) | What it is | Channels | Raw / generated | Time scale | Numbers per sample | BCI-IV-2a | STEW | From | Used by (variant: datasets) |
+|---|---|---|---|---|---|---|---|---|---|
+| **dDTF connectivity maps** (`ddtf`) | direct directed transfer function: an MVAR model fitted to the window (order by AIC), the transfer function times the partial coherence, averaged over each of 5 bands (2–4, 4–8, 8–13, 13–32, 32–50 Hz) | cross-channel, directed (every ordered pair) | raw | window | 5 C² | 2,205 | 980 | dDTF-GL (the paper) | dDTF-GL: all 9; dDTF-GL+: BCI-IV-2a, Mumtaz2016, Sleep-EDF-78, SEED-V, STEW 2-class, STEW 3-level |
+| **graph summaries of the dDTF maps** (`graph`) | per channel and band: out-strength, in-strength, net flow, self-flow of the dDTF maps | cross-channel (node summary of the maps) | raw (from the maps) | window | 20 C | 420 | 280 | dDTF-GL+ (4) | dDTF-GL+: BCI-IV-2a, Mumtaz2016, Sleep-EDF-78, STEW 2-class, STEW 3-level; per-dataset set: Mumtaz2016, SEED-V |
+| **band power** (`spec`) | log band power and relative band power in 5 bands (1–3, 4–7, 8–13, 14–30, 31–50 Hz) | in-channel | raw | window | 10 C | 210 | 140 | dDTF-GL+ (4) | dDTF-GL+: PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, SEED, SEED-V, STEW 2-class, STEW 3-level |
+| **band power per 1 s** (`spect`) | log band power in the 5 bands of each 1-s segment | in-channel | raw | 1-s segments | 5 C S | 420 | 280 | dDTF-GL+ (4) | dDTF-GL+: PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, STEW 2-class, STEW 3-level |
+| **wavelet sub-band energy** (`wav`) | DWT (db4) down to the band below ~4 Hz; per sub-band: log energy, relative energy, kurtosis | in-channel | raw | window | 3 C (L + 1) | 378 | 210 | feature search (14) | shared set: all 9; per-dataset set: PhysioNet-MI, MentalArithmetic, Sleep-EDF-78, SEED, STEW 2-class; per-dataset set, extended: PhysioNet-MI, MentalArithmetic, Sleep-EDF-78 |
+| **wavelet energy per 1 s** (`wavt`) | log energy of each DWT sub-band in each 1-s part | in-channel | raw | 1-s segments | C (L + 1) S | 504 | 280 | feature search (14) | not chosen |
+| **slow waveform** (`wava`) | the DWT approximation coefficients themselves: the time-locked waveform below ~4 Hz | in-channel | raw | window (time course) | C T / 2^L | 525 | 448 | feature search (14) | shared set: all 9; per-dataset set: BCI-IV-2a, PhysioNet-MI, SEED-V; motor-imagery set: all 9; per-dataset set, extended: BCI-IV-2a, PhysioNet-MI |
+| **band-power ratios** (`ratio`) | log power ratio of every pair of the 5 bands | in-channel | raw | window | 10 C | 210 | 140 | feature search (14) | per-dataset set: Sleep-EDF-78, STEW 3-level; per-dataset set, extended: Sleep-EDF-78 |
+| **relative 1-s band power** (`rtime`) | log band power of each 1-s segment minus that of the whole window (change within the window) | in-channel | raw | 1-s segments | 5 C S | 420 | 280 | feature search (14) | per-dataset set: BCI-IV-2a, PhysioNet-MI, Sleep-EDF-78; motor-imagery set: BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, Sleep-EDF-78, STEW 2-class, STEW 3-level; per-dataset set, extended: BCI-IV-2a, PhysioNet-MI, Sleep-EDF-78 |
+| **left–right asymmetry** (`asym`) | log band power left minus right for homologous channel pairs (C3 / C4, …), window and each 1-s segment | cross-channel (homologous pairs) | raw | window + 1-s segments | 5 P (1 + S) | 200 | 175 | feature search (14) | shared set: BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, SEED, SEED-V, STEW 2-class, STEW 3-level; per-dataset set: BCI-IV-2a, MentalArithmetic; motor-imagery set: BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, SEED, SEED-V, STEW 2-class, STEW 3-level; per-dataset set, extended: BCI-IV-2a, MentalArithmetic |
+| **statistics** (`stat`) | log variance, skewness, kurtosis, Hjorth mobility and complexity, log line length, zero-crossing rate, log peak-to-peak | in-channel | raw | window | 8 C | 168 | 112 | feature search (14) | per-dataset set: SEED |
+| **statistics per 1 s** (`statt`) | log variance, Hjorth mobility and complexity of each 1-s segment | in-channel | raw | 1-s segments | 3 C S | 252 | 168 | feature search (14) | shared set: BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, Sleep-EDF-78, STEW 2-class, STEW 3-level |
+| **coherence** (`coh`) | magnitude-squared coherence of every channel pair, mean over each band (Welch, 1-s segments) | cross-channel (every pair, undirected) | raw | window | 5 C (C − 1) / 2 | 1,050 | 455 | feature search (14) | per-dataset set: STEW 2-class, STEW 3-level |
+| **imaginary coherency** (`icoh`) | magnitude of the imaginary part of coherency of every pair and band: blind to zero-lag volume conduction | cross-channel (every pair, undirected) | raw | window | 5 C (C − 1) / 2 | 1,050 | 455 | feature search (14) | per-dataset set: STEW 3-level |
+| **entropy / fractal / 1/f** (`ent`) | spectral entropy, 95% spectral edge, spectral centroid, 1/f exponent and offset, permutation entropy (2 delays), Higuchi, Katz and Petrosian fractal dimension | in-channel | raw | window | 10 C | 210 | – | extension | per-dataset set, extended: PhysioNet-MI, MentalArithmetic |
+| **weighted phase lag index** (`wpli`) | phase coupling of every channel pair and band, blind to zero-lag volume conduction | cross-channel (every pair, undirected) | raw | window | 5 C (C − 1) / 2 | 1,050 | – | extension | per-dataset set, extended: MentalArithmetic |
+| **band covariances** (`fbcov`) | channel covariance of the band-passed window in 9 bands from 1 to 40 Hz; input to ts and csp only | cross-channel (every pair) | raw (not used directly) | window | 9 C (C + 1) / 2 | 2,079 | – | extension | per-dataset set, extended: BCI-IV-2a, MentalArithmetic |
+| **tangent space** (`ts`) | each band covariance whitened by the training subjects' log-Euclidean mean and mapped by the matrix logarithm | cross-channel | generated (fitted on the training subjects) | window | 9 C (C + 1) / 2 | 2,079 | – | extension | per-dataset set, extended: BCI-IV-2a, MentalArithmetic |
+| **filter-bank CSP** (`csp`) | per band, spatial filters from the training subjects' class covariances; log share of each filter's variance | cross-channel (spatial filters) | generated (fitted on the training subjects) | window | 9 × 6 (2 classes), 9 × 4 K | 144 | – | extension | per-dataset set, extended: MentalArithmetic |
+| **neighbouring epochs** (`ctx`) | Sleep-EDF-78: the chosen blocks of the ±1 or ±2 neighbouring 30-s epochs inside the 20-epoch sequence the networks see | as the blocks | context (raw features of the neighbours) | neighbouring epochs | (2K + 1) × blocks | – | – | extension | per-dataset set, extended: Sleep-EDF-78 |
+| **LNT projections** (`lnt`) | Least-squares Normal Transform (the authors' code): supervised linear projections of the selected features, added to them | as the input | generated (fitted on the training subjects) | – | ≈ F / 8 (2 classes), F / 4 | ≈ 290 | ≈ 85 | every variant | dDTF-GL: all 9; dDTF-GL+: BCI-IV-2a, PhysioNet-MI, Mumtaz2016, SEED, SEED-V, STEW 2-class, STEW 3-level; shared set: all 9; per-dataset set: all 9; motor-imagery set: all 9; per-dataset set, extended: BCI-IV-2a, PhysioNet-MI, MentalArithmetic, Sleep-EDF-78 |
+| **LDA / SVM decision values** (`lda`) | linear discriminant, linear SVM, RBF SVM fitted on the selected features; their decision values (out-of-fold, grouped by subject), one per class (one with 2 classes) | as the input | generated (fitted on the training subjects) | – | 1 or K each | 4 each | 1 each | tuned chains (dDTF-GL+ and later) | dDTF-GL+: MentalArithmetic, Sleep-EDF-78, STEW 2-class; per-dataset set: BCI-IV-2a, Sleep-EDF-78, STEW 2-class, STEW 3-level; per-dataset set, extended: BCI-IV-2a, Sleep-EDF-78 |
+
+C channels (BCI-IV-2a 21 for the maps, 22 elsewhere; STEW 14), S 1-s segments in the window (4 on both), L DWT levels (5 at 200 Hz, 4 at 128 Hz), P homologous left–right pairs, K classes, F features after selection. Not features: DFT (keeps the features with the best training-set class separation, a fraction of them) and AXB (keeps those an XGBoost on the training subjects gains from) select; HMM smoothing (Sleep-EDF-78, the extension) post-processes the probabilities.
+<!-- /folds:features -->
 
 ### Subject K-fold: every model on every dataset
 
@@ -534,6 +572,163 @@ choose. Window lengths are unchanged (the same samples as every model). Code: `m
 | + entropy / fractal | 0.703 | 0 / 10 |
 | + entropy + context ±2 + HMM | 0.731 | 0 / 10 |
 <!-- /folds:pdx -->
+
+### XGBoost tuning (BCI-IV-2a, Sleep-EDF-78)
+
+Added 2026-12-08 for the two settings where the best dDTF-GL variant stays below the top three. The features, projections and feature
+counts of each base are unchanged; only the XGBoost classifier is tuned. Candidates, fixed before any run: the base unchanged; early
+stopping alone (learning rate 0.03, up to 3,000 trees, stopped after 100 rounds without gain on the fold's validation subjects); 16
+settings drawn once (pinned seed) from depth {3, 4, 6, 8}, min_child_weight {1, 5, 20}, subsample {0.6, 0.8, 1.0}, colsample_bytree
+{0.3, 0.5, 0.8}, L2 {1, 5, 20} and balanced class weights or none, each with the same early stopping. For every fold and seed the
+candidate with the best κ on the fold's validation subjects is kept, as the networks keep their best validation epoch; no test subject
+is used to stop or to choose. Code: `methods/ddtf-gl/experiments/feature-search/code/fs_xgb.py` (models `ddtf-gl-*-xgb`), on USC CARC.
+
+<!-- folds:xgbtune -->
+| Setting | Base | Metric | Base score | Tuned | Change (p) | Rank alone: before → after | Chosen in the fold-seed runs | Best candidate with hindsight |
+|---|---|---|---|---|---|---|---|---|
+| BCI-IV-2a | dDTF-GL shared set | balanced acc | 0.500 | 0.496 | -0.003 (p = 0.345) | 5 / 8 → 5 / 8 | base ×4, r07 ×2, r08 ×1, r02 ×1, r05 ×1 | the base itself 0.500 |
+| BCI-IV-2a | dDTF-GL per-dataset set | balanced acc | 0.501 | 0.503 | +0.002 (p = 0.463) | 5 / 8 → 5 / 8 | base ×2, r13 ×2, r10 ×1, r12 ×1, es ×1, r08 ×1, r09 ×1 | r02 0.505 |
+| Sleep-EDF-78 | dDTF-GL per-dataset set, extended | kappa | 0.738 | 0.736 | -0.002 (p = 0.173) | 5 / 9 → 5 / 9 | base ×4, r04 ×2, es ×1, r14 ×1, r08 ×1, r12 ×1 | the base itself 0.738 |
+<!-- /folds:xgbtune -->
+
+**The classifier is not the bottleneck.** No base gains (changes within ±0.004, p ≥ 0.17) and no rank moves; even the best of the 18
+settings picked with hindsight adds at most 0.004, and on two of the three bases the untuned setting is itself the best. BCI-IV-2a, with
+one validation subject per fold, often picks a setting that is better on validation and worse on test. What separates these settings
+from the first places is the features (motor imagery) and the context (sleep), not XGBoost.
+
+### Best dDTF-GL setting per dataset, with every method
+
+For each dataset: the dDTF-GL setting with the best rank alone with the other methods under subject K-fold (on equal rank, the one with
+fewer FLOPs), its features and settings, and every other method with its input, rank, score and FLOPs on the same ranking. FLOPs:
+inference per sample ([Model size and compute](#model-size-and-compute); a dDTF-GL setting counted on the feature types it uses). The
+setting is picked from the test results (each variant's configuration itself was chosen on validation subjects), so it shows what the
+family can reach, not one procedure's result; the nested search gives that.
+
+![Rank against inference FLOPs per dataset: the best dDTF-GL setting (orange) and every other method](docs/figures/subject-cv_rank_vs_flops.png)
+
+The tables drawn: each panel one dataset, rank alone with the other methods (1 = best, top) against inference FLOPs per sample (log);
+the best dDTF-GL setting in orange, every other method in grey with its name, marker shape by kind of model (square: foundation model;
+circle: small network on raw input; triangle: sleep model; diamond: DGCNN). Up and to the left is better.
+
+<!-- folds:bestsetting -->
+**BCI-IV-2a** — subject K-fold, K = 3 over 9 subjects (fold 0: 5 train / 1 validation / 3 test); seeds 0–2; score: balanced accuracy, pooled over the folds, mean over seeds; samples: 4-s trial, 22 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| 1 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.550 | 103 |
+| 2 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.535 | 43.1 |
+| 3 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.526 | 29.0 |
+| 4 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.512 | 544 |
+| **5** / 8 | **dDTF-GL shared set** | wavelet sub-band energy, slow waveform < 4 Hz, left–right band-power asymmetry, variance and Hjorth per 1 s | all features → LNT features → XGBoost (depth 3, 500 trees); one set for every dataset, chosen on the fixed splits' validation subjects | 0.500 | 1.6 |
+| 6 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.495 | 1,104 |
+| 7 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.493 | 900 |
+| 8 / 8 | DGCNN | differential entropy, 5 bands per channel; 22 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.413 | 1.3 |
+
+**PhysioNet-MI** — subject K-fold, K = 5 over 109 subjects (fold 0: 70 train / 17 validation / 22 test); seeds 0–2; score: balanced accuracy, pooled over the folds, mean over seeds; samples: 4-s trial, 64 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| 1 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.612 | 2,668 |
+| 2 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.604 | 114 |
+| **3** / 8 | **dDTF-GL per-dataset set** | wavelet sub-band energy, slow waveform < 4 Hz, 1-s band power relative to the window | all features → LNT features → XGBoost (depth 3, 500 trees); blocks and chain chosen per dataset on the fixed split's validation subjects | 0.599 | 4.3 |
+| 4 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.596 | 3,601 |
+| 5 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.590 | 1,550 |
+| 6 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.585 | 83.9 |
+| 7 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.572 | 272 |
+| 8 / 8 | DGCNN | differential entropy, 5 bands per channel; 64 channels × 4-s trial at 200 Hz | its pipeline's recipe; best validation epoch | 0.474 | 3.8 |
+
+**Mumtaz2016** — subject K-fold, K = 5 over 63 subjects (fold 0: 40 train / 10 validation / 13 test), stratified by class; seeds 0–2; score: balanced accuracy, pooled over the folds, mean over seeds; samples: 5-s window, 19 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| **1** / 8 | **dDTF-GL shared set** | wavelet sub-band energy, slow waveform < 4 Hz, left–right band-power asymmetry, variance and Hjorth per 1 s | all features → LNT features → XGBoost (depth 3, 500 trees); one set for every dataset, chosen on the fixed splits' validation subjects | 0.867 | 1.8 |
+| 2 / 8 | DGCNN | differential entropy, 5 bands per channel; 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.855 | 1.2 |
+| 3 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.844 | 978 |
+| 4 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.837 | 31.3 |
+| 5 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.832 | 47.4 |
+| 6 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.823 | 1,197 |
+| 7 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.793 | 564 |
+| 8 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 19 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.748 | 116 |
+
+**MentalArithmetic** — subject K-fold, K = 5 over 36 subjects (fold 0: 22 train / 6 validation / 8 test); seeds 0–2; score: balanced accuracy, pooled over the folds, mean over seeds; samples: 5-s window, 20 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| 1 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.665 | 1,264 |
+| **2** / 8 | **dDTF-GL shared set** | wavelet sub-band energy, slow waveform < 4 Hz, left–right band-power asymmetry, variance and Hjorth per 1 s | all features → LNT features → XGBoost (depth 3, 500 trees); one set for every dataset, chosen on the fixed splits' validation subjects | 0.663 | 1.9 |
+| 3 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.660 | 49.5 |
+| 4 / 8 | DGCNN | differential entropy, 5 bands per channel; 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.625 | 1.3 |
+| 5 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.615 | 32.9 |
+| 6 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.608 | 121 |
+| 7 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.604 | 593 |
+| 8 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 20 channels × 5-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.598 | 1,030 |
+
+**Sleep-EDF-78** — subject K-fold, K = 10 over 78 subjects (fold 0: 56 train / 14 validation / 8 test), stratified by age; seeds 0; score: κ, pooled over the folds, mean over seeds; samples: 30-s epoch, 2 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| 1 / 9 | L-SeqSleepNet | spectrograms through a learned filterbank; 2 channels × 30-s epoch at 200 Hz; 200-epoch sequences | its pipeline's recipe; best validation epoch | 0.750 | 4.0 |
+| 2 / 9 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.746 | 146 |
+| 3 / 9 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.743 | 741 |
+| 4 / 9 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.741 | 79.5 |
+| **5** / 9 | **dDTF-GL per-dataset set, extended** | wavelet sub-band energy, band-power ratios, 1-s band power relative to the window; + the ±2 neighbouring epochs (fold 0's choice) | all features → LNT + LDA features → XGBoost (depth 6, 1000 trees); per-dataset set + additions chosen in each fold by inner CV | 0.738 | 1.2 |
+| 6 / 9 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.731 | 614 |
+| 7 / 9 | DGCNN | differential entropy, 5 bands per channel; 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.683 | 6.6 |
+| 8 / 9 | EEG Conformer | raw EEG; convolution + self-attention; 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.668 | 326 |
+| 9 / 9 | EEGNet | raw EEG; learned temporal and spatial filters; 2 channels × 30-s epoch at 200 Hz; 20-epoch sequences | its pipeline's recipe; best validation epoch | 0.650 | 30.5 |
+
+**SEED** — subject K-fold, K = 5 over 15 subjects (fold 0: 10 train / 2 validation / 3 test); seeds 0–2; score: balanced accuracy, pooled over the folds, mean over seeds; samples: 1-s sample, 62 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| **1** / 8 | **dDTF-GL+** | band power (window) | all features → AXB → LNT features → XGBoost (depth 3, 500 trees); blocks and chain chosen per dataset on the fixed split's validation subjects | 0.541 | 0.24 |
+| 2 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.537 | 765 |
+| 3 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.526 | 645 |
+| 4 / 8 | DGCNN | differential entropy, 5 bands per channel; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.523 | 2.2 |
+| 5 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.519 | 398 |
+| 6 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.513 | 20.4 |
+| 7 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.507 | 58.4 |
+| 8 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.501 | 29.2 |
+
+**SEED-V** — subject K-fold, K = 5 over 16 subjects (fold 0: 10 train / 2 validation / 4 test); seeds 0–2; score: balanced accuracy, pooled over the folds, mean over seeds; samples: 1-s sample, 62 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| **1** / 8 | **dDTF-GL shared set** | wavelet sub-band energy, slow waveform < 4 Hz, left–right band-power asymmetry | all features → LNT features → XGBoost (depth 3, 500 trees); one set for every dataset, chosen on the fixed splits' validation subjects | 0.282 | 0.76 |
+| 2 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.275 | 20.4 |
+| 3 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.275 | 765 |
+| 4 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.269 | 58.4 |
+| 5 / 8 | DGCNN | differential entropy, 5 bands per channel; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.264 | 2.2 |
+| 6 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.263 | 29.2 |
+| 7 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.263 | 398 |
+| 8 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 62 channels × 1-s sample at 200 Hz | its pipeline's recipe; best validation epoch | 0.259 | 645 |
+
+**STEW 2-class** — subject K-fold, K = 7 over 48 subjects (fold 0: 34 train / 7 validation / 7 test); seeds 0–4; score: accuracy, pooled over the folds, mean over seeds; samples: 4-s window, 14 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| **1** / 8 | **dDTF-GL per-dataset set** | wavelet sub-band energy, coherence (channel pairs) | all features → LNT + LDA + linear SVM + RBF SVM features → XGBoost (depth 6, 1000 trees); blocks and chain chosen per dataset on the fixed split's validation subjects | 0.874 | 5.2 |
+| 2 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 14 channels × 4-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.818 | 689 |
+| 3 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 14 channels × 4-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.800 | 570 |
+| 4 / 8 | DGCNN | differential entropy, 5 bands per channel; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.775 | 0.59 |
+| 5 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.736 | 43.4 |
+| 6 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.726 | 16.8 |
+| 7 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.717 | 238 |
+| 8 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.665 | 7.7 |
+
+**STEW 3-level** — subject K-fold, K = 7 over 45 subjects (fold 0: 31 train / 7 validation / 7 test); seeds 0–4; score: accuracy, pooled over the folds, mean over seeds; samples: 4-s window, 14 channels
+
+| Rank | Model | Features / input | Settings | Score | MFLOPs |
+|---|---|---|---|---|---|
+| **1** / 8 | **dDTF-GL motor-imagery set** | slow waveform < 4 Hz, 1-s band power relative to the window, left–right band-power asymmetry | all features → LNT features → XGBoost (depth 3, 500 trees); one set chosen on the motor-imagery datasets' validation subjects | 0.573 | 0.60 |
+| 2 / 8 | LaBraM-Base | raw EEG in 1-s patches per channel; pre-trained (~2,500 h of EEG); 14 channels × 4-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.567 | 689 |
+| 3 / 8 | CBraMod | raw EEG in 1-s patches per channel; pre-trained (TUH EEG); 14 channels × 4-s window at 200 Hz | its pipeline's recipe; best validation epoch | 0.566 | 570 |
+| 4 / 8 | DGCNN | differential entropy, 5 bands per channel; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.552 | 0.59 |
+| 5 / 8 | DeepSleepNet (bd) | raw EEG; two-scale CNN; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.547 | 238 |
+| 6 / 8 | ATCNet (bd) | raw EEG; convolution + attention + temporal convolution; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.529 | 16.8 |
+| 7 / 8 | EEG Conformer | raw EEG; convolution + self-attention; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.512 | 43.4 |
+| 8 / 8 | EEGNet | raw EEG; learned temporal and spatial filters; 14 channels × 4-s window at 128 Hz | its pipeline's recipe; best validation epoch | 0.497 | 7.7 |
+<!-- /folds:bestsetting -->
 
 ### Runs in progress
 

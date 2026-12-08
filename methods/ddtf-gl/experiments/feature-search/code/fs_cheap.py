@@ -1,10 +1,14 @@
-"""Cost-aware choice inside each K-fold fold (added 2026-12-06): from the nested search's own record of a fold (fs_nested.py), every
-configuration it scored on the inner folds (the block sets of the greedy path with the fixed chain, and the chain-stage candidates of its
-strict, loose and all-blocks selections), its FLOPs per sample (fs_flops.py: the feature types it uses, the classifier on the inner runs'
-feature counts), and the cheapest configuration whose inner score is within a tolerance of the best inner score. Differences below the
-tolerance are treated as ties, as the search itself treats gains below 0.005 as no gain. Two tolerances, each its own model:
-  0.005  ddtf-gl-nested-cheap        the search's own threshold
-  0.002  ddtf-gl-nested-cheap-tight  closer to the best inner score
+"""Cost-aware choice inside each K-fold fold (added 2026-12-06; revised the same day): from the nested search's own record of a fold
+(fs_nested.py), every configuration it scored on the inner folds (the block sets of the greedy path with the fixed chain, and the
+chain-stage candidates of its strict, loose and all-blocks selections) and its FLOPs per sample (fs_flops.py: the feature types it uses,
+the classifier on the inner runs' feature counts). The reference is the nested search's own choice, its strict selection
+(ddtf-gl-nested); the cost-aware choice is the configuration with the fewest FLOPs among those no more expensive than the reference whose
+inner score is at most a tolerance below the reference's, so it never costs more than the nested search's choice and never trades more
+than the tolerance of inner score for it. Two tolerances, each its own model:
+  0.002  ddtf-gl-nested-cheap        a little inner score may be traded for FLOPs
+  0      ddtf-gl-nested-cheap-tight  never below the reference's inner score
+(The first version measured the tolerance from the best inner score of any configuration, often an expensive all-blocks one, and could
+choose a more expensive configuration than the nested search's; it was withdrawn.)
 No test subject is used to choose: the inner scores come from the fold's training and validation subjects only. The chosen
 configuration is trained on the outer fold's training subjects with every model's K-fold seeds (a configuration identical to one of the
 nested search's selections copies its final runs).
@@ -25,7 +29,7 @@ from fs_cv import cv_dir
 from fs_flops import PIPE, classifier, features
 from fs_nested import MODELS as NESTED, inner_dir, kfold_seeds
 
-TOLS = {'ddtf-gl-nested-cheap': 0.005, 'ddtf-gl-nested-cheap-tight': 0.002}
+TOLS = {'ddtf-gl-nested-cheap': 0.002, 'ddtf-gl-nested-cheap-tight': 0.0}
 FILES = ('metrics.json', 'test_preds.npz', 'log.txt')
 
 
@@ -67,9 +71,11 @@ def main():
     assert rec.get('finished') and not missing, f'{rp}: not finished or {len(missing)} inner scores missing; rerun fs_nested.py first'
     inner_k = rec['inner_k']
     cost = {c: mflops(a.target, a.outer, inner_k, *c) for c in cand}
-    best_c = max(cand, key=lambda c: cand[c])
+    st = rec['selections']['strict']
+    ref = (canon(st['blocks']), st['chain'])
+    assert ref in cand and cost[ref] is not None, (rp, 'the strict selection is not among the scored configurations')
     out = dict(target=a.target, outer_fold=a.outer, metric=rec['metric'], n_candidates=len(cand),
-               best=dict(blocks=best_c[0], chain=best_c[1], score=cand[best_c], mflops=cost[best_c]),
+               reference=dict(model=NESTED['strict'], blocks=ref[0], chain=ref[1], score=cand[ref], mflops=cost[ref]),
                candidates=[dict(blocks=f, chain=c, score=v, mflops=cost[(f, c)]) for (f, c), v in sorted(cand.items(), key=lambda kv: -kv[1])],
                started=time.strftime('%Y-%m-%dT%H:%M:%S'))
     sel_of = {(canon(s['blocks']), s.get('chain')): NESTED[lab] for lab, s in rec['selections'].items() if s.get('chain')}
@@ -77,8 +83,8 @@ def main():
     pool = ThreadPoolExecutor(a.workers)
     futs = []
     for model, tol in TOLS.items():
-        tied = [c for c in cand if cost[c] is not None and cand[c] >= cand[best_c] - tol]
-        ch = min(tied, key=lambda c: (cost[c], -cand[c]))
+        tied = [c for c in cand if cost[c] is not None and cost[c] <= cost[ref] and cand[c] >= cand[ref] - tol - 1e-12]
+        ch = min(tied, key=lambda c: (cost[c], -cand[c], c != ref))
         twin = sel_of.get(ch)
         out[model] = dict(tolerance=tol, blocks=ch[0], chain=ch[1], score=cand[ch], mflops=cost[ch], n_tied=len(tied), same_as=twin)
         for s in seeds:
@@ -94,8 +100,8 @@ def main():
                 open(os.path.join(dst, 'source.txt'), 'w').write(f'same blocks and chain as {twin}: {src}\n')
             else:
                 futs.append(pool.submit(run, a.target, ch[0], ch[1], 'none', a.outer, s, a.threads, True, 'kfold', dst))
-        print(f'{a.target} fold {a.outer} {model}: {ch[0]} | {ch[1]} inner {cand[ch]:.4f} (best {cand[best_c]:.4f}), '
-              f'{cost[ch]:.2f} MFLOPs (best {cost[best_c]:.2f}), {len(tied)} tied' + (f', = {twin}' if twin else ''), flush=True)
+        print(f'{a.target} fold {a.outer} {model}: {ch[0]} | {ch[1]} inner {cand[ch]:.4f} (nested {cand[ref]:.4f}), '
+              f'{cost[ch]:.2f} MFLOPs (nested {cost[ref]:.2f}), {len(tied)} eligible' + (f', = {twin}' if twin else ''), flush=True)
     for fu in futs:
         fu.result()
     for model in TOLS:

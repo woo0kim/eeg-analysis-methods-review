@@ -135,8 +135,11 @@ def stacked(kind, Xtr, ytr, gtr, Xev, seed):
     return oof, _decision(m, Xev) if len(Xev) else np.zeros((0, oof.shape[1]), np.float32)
 
 
-def fit_predict(X, y, tr, evals, seed, c, groups, threads=8, cache=None, log=print, device='cpu'):
-    """gl.fit_predict with configuration c (parse()); returns class probabilities for each index array in evals and a record."""
+def fit_predict(X, y, tr, evals, seed, c, groups, threads=8, cache=None, log=print, device='cpu', xgb=None, es_eval=None):
+    """gl.fit_predict with configuration c (parse()); returns class probabilities for each index array in evals and a record.
+    xgb (added 2026-12-07; default None = unchanged): extra XGBClassifier settings (they override c's depth / trees / lr), plus
+    'class_weight': 'balanced' (sample weights n / (K n_k)) and 'early_stopping_rounds' with es_eval, the index of the evals array
+    whose samples and labels stop the boosting (mlogloss; the predictions then use the best iteration)."""
     from sklearn.preprocessing import StandardScaler
     cfg = gl.config(seed)
     rec, t = {'n_train': int(len(tr)), 'config': name(c)}, time.time()
@@ -182,7 +185,26 @@ def fit_predict(X, y, tr, evals, seed, c, groups, threads=8, cache=None, log=pri
     t1 = time.time()
     clf = BUNDLE.build_xgb(cfg)
     clf.set_params(n_jobs=threads, device=device, max_depth=c['depth'], n_estimators=c['trees'], learning_rate=c['lr'])
-    clf.fit(ftr, ytr)
+    xp = dict(xgb or {})
+    balanced = xp.pop('class_weight', None) == 'balanced'
+    es = xp.pop('early_stopping_rounds', None)
+    if xp:
+        clf.set_params(**xp)
+    sw = None
+    if balanced:
+        cnt = np.bincount(ytr)
+        sw = (len(ytr) / (len(cnt) * np.maximum(cnt, 1)))[ytr].astype(np.float32)
+    if es and es_eval is not None and len(evals[es_eval]):
+        n0 = sum(len(e) for e in evals[:es_eval])
+        ne = len(evals[es_eval])
+        clf.set_params(early_stopping_rounds=int(es))
+        clf.fit(ftr, ytr, sample_weight=sw, eval_set=[(fev[n0:n0 + ne], y[evals[es_eval]])], verbose=False)
+        rec['best_iteration'] = int(clf.best_iteration)
+        log(f'XGBoost early stopping: best iteration {clf.best_iteration} of {clf.get_params()["n_estimators"]}')
+    else:
+        clf.fit(ftr, ytr, sample_weight=sw)
+    if xgb:
+        rec['xgb'] = {k: v for k, v in dict(xgb).items()}
     rec['seconds']['xgboost'] = round(time.time() - t1, 1)
     dump = clf.get_booster().get_dump()
     rec['model'] = {'trees': len(dump), 'nodes': int(sum(d.count('\n') for d in dump)), 'classes': int(len(np.unique(ytr)))}
