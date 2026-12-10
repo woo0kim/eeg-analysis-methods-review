@@ -50,10 +50,12 @@ ALL_TARGETS = {**TARGETS, **EXTRA}
 OLD = ('ddtf', 'graph', 'spec', 'spect')
 NEW = ('wav', 'wavt', 'wava', 'ratio', 'rtime', 'asym', 'stat', 'statt', 'coh', 'icoh')
 NEW2 = ('ent', 'wpli')        # 2026-12-04 blocks of the per-dataset set's extension (fs_improve.py); not in the 14-block search
+NEW3 = ('slb', 'mib', 'slp', 'mip')   # 2026-12-08 sleep / motor-imagery bands and physiology (fs_improve2.py); not in any search
 CHAIN0 = 'dft=1;axb=0;proj=lnt;depth=3;trees=500;lr=0.1'      # the fixed chain of the feature screen
 
 
 def available(ds, kind):
+    """ds may be a sub-window dataset <dataset>__crop<N> (fs_features.py --crops), which has only the new kinds."""
     if kind in OLD:
         src = 'ddtf' if kind == 'graph' else kind
         return os.path.exists(os.path.join(GL_WORK, 'features', ds, src, 'X.npy'))
@@ -62,7 +64,7 @@ def available(ds, kind):
 
 def canon(feat):
     """Kinds in a fixed order, so the same set always gets the same id."""
-    order = OLD + NEW + NEW2
+    order = OLD + NEW + NEW2 + NEW3
     ks = sorted(set(feat.split('+')), key=order.index)
     return '+'.join(ks)
 
@@ -100,9 +102,11 @@ def est_gb(target, feat):
     return max(3 * n * F * 4 / 1e9, 0.4 * F / 1000) + 2
 
 
-def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=None, out=None, sub=None, gen=None, xgb=None):
+def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=None, out=None, sub=None, gen=None, xgb=None,
+        trainval=False, crops=0):
     """One run of fs_run.py in its own process. protocol / out: a run on another protocol's folds (fs_cv.py: kfold), written to out;
-    sub: train on every sub-th training window (fs_nested.py's search runs on SEED / SEED-V); gen: fs_run.py --gen (fs_gen.py)."""
+    sub: train on every sub-th training window (fs_nested.py's search runs on SEED / SEED-V); gen: fs_run.py --gen (fs_gen.py);
+    trainval: fs_run.py --trainval (train on the training and validation subjects); crops: fs_run.py --crops."""
     t = ALL_TARGETS[target]
     out = out or run_dir(target, feat, chain, norm, fold, seed, final)
     if os.path.exists(os.path.join(out, 'metrics.json')):
@@ -130,6 +134,10 @@ def run(target, feat, chain, norm, fold, seed, threads, final=False, protocol=No
         args += ['--gen', gen]
     if xgb:
         args += ['--xgb', json.dumps(xgb, sort_keys=True)]
+    if trainval:
+        args += ['--trainval']
+    if crops:
+        args += ['--crops', str(crops)]
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', **{k: str(threads) for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS')})
     with open(os.path.join(out, 'stdout.txt'), 'w') as f:
         proc = subprocess.Popen(['nice', '-n', '10'] + args, stdout=f, stderr=subprocess.STDOUT, env=env)

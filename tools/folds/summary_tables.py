@@ -754,6 +754,31 @@ class Tables:
                        f"{'the base itself' if b == 'base' else b} {v:.3f} |")
         return '\n'.join(out)
 
+    def improverounds(self):
+        f = os.path.join(self.col, 'improve_rounds.json')
+        if not os.path.exists(f):
+            return 'running'
+        R = json.load(open(f))
+        out = []
+        for ds, rounds in (('SleepEDF', ('2', 'L')), ('BCIC-IV-2a', ('2', '3'))):
+            D = R[ds]
+            out += [f"**{SHORT[ds]}** ({D['metric'].replace('_', ' ')}; previous best {D['previous']['score']:.3f}, rank alone "
+                    f"{D['previous']['rank'][0]} / {D['previous']['rank'][1]})", '',
+                    '| Round | Candidate | Score | Change (p) | Rank alone | vs. first other method (p) | Train + val (side) | Chosen (folds) |',
+                    '|---|---|---|---|---|---|---|---|']
+            first = D['networks'][0]
+            for rnd in rounds:
+                R2 = D['rounds'][rnd]
+                tv = {c['name']: c['score'] for c in R2['candidates'] if c['trainval']}
+                kind = {'2': 'features', '3': 'from the networks', 'L': 'longer second stage'}[rnd]
+                for c in [c for c in R2['candidates'] if not c['trainval']]:
+                    chg = '–' if c['p_base'] is None else f"{c['change']:+.3f} ({fmt_p(c['p_base'])})"
+                    out.append(f"| {kind} | {c['label']} | {c['score']:.3f} | {chg} | {c['rank'][0]} / {c['rank'][1]} | "
+                               f"{fmt_p(c['p_top'][first['model']])} | {tv.get(c['name'], float('nan')):.3f} | "
+                               f"{R2['chosen'].get(c['name'], 0)} of {R2['folds']} |")
+            out.append('')
+        return '\n'.join(out).rstrip()
+
     def features(self):
         out = ['| Feature (code) | What it is | Channels | Raw / generated | Time scale | Numbers per sample | BCI-IV-2a | STEW | From | '
                'Used by (variant: datasets) |', '|---|---|---|---|---|---|---|---|---|---|']
@@ -814,7 +839,7 @@ class Tables:
 def main():
     t = Tables(sys.argv[1])
     blocks = {name: getattr(t, name.replace('-', '_'))() for name in ('kfold-setting', 'ddtf-variants', 'overview', 'by-dataset', 'ddtf',
-                                                                       'ddtf-alone', 'pdx', 'xgbtune', 'cheap', 'bestsetting', 'features', 'ranks', 'status')}
+                                                                       'ddtf-alone', 'pdx', 'xgbtune', 'improverounds', 'cheap', 'bestsetting', 'features', 'ranks', 'status')}
     files = sys.argv[sys.argv.index('--write') + 1:] if '--write' in sys.argv else []
     if not files:
         for k, v in blocks.items():

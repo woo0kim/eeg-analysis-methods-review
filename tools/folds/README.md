@@ -20,7 +20,7 @@ replacements, pinned so that every model, network or not, is trained, selected a
 | `summary_tables.py` | the K-fold / LOSO tables, written into SUMMARY.md's `<!-- folds:NAME -->` blocks |
 | `write_method_docs.py` | each method's `subject-cv` README, `results/results.json` and `summary.csv` |
 | `compare.py` | quick per-dataset tables of one or more collect outputs |
-| `report/` | figures (`make_figs.py`), the 2026-11-29 report and deck (`make_report.py`, `make_deck.py`) and the 2026-12-03 ones (`make_report_1203.py`, `make_deck_1203.py`) |
+| `report/` | figures (`make_figs.py`), the 2026-11-29 report and deck (`make_report.py`, `make_deck.py`) the 2026-12-03 ones (`make_report_1203.py`, `make_deck_1203.py`) and the 2026-12-08 ones (`make_report_1208.py`, `make_deck_1208.py`); `xgb_summary.py` (in `tools/folds/`) writes `results/xgb_tuning.json`, which they read |
 
 ## The folds
 
@@ -95,6 +95,11 @@ python tools/folds/report/make_deck.py . <figs> docs/reports/subject-cv/2026-11-
     docs/reports/subject-cv/<date>_subject-cv_weekly-slides.pptx
 # the 2026-12-03 report and deck (with the feature search's settings): make_report_1203.py <repo> <figs> <out.docx>, and
 # make_deck_1203.py <repo> <figs> docs/reports/subject-cv/2026-12-03_subject-cv_weekly-slides.pptx <out.pptx> (the deck is its own base)
+# from 2026-12-08 on each meeting gets a new folder docs/reports/<date>_<topic>/ and new generators; the 12/8 ones:
+python tools/folds/xgb_summary.py tools/folds/results
+python tools/folds/report/make_report_1208.py . <figs> docs/reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-report.docx
+python tools/folds/report/make_deck_1208.py . <figs> docs/reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-slides.pptx \
+    <out.pptx>                                                     # its own base, like the 12/3 deck
 ```
 
 The prose of SUMMARY.md Section 2, the report and the deck states numbers that the scripts do not check: re-read it against the new

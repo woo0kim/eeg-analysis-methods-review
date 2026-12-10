@@ -11,6 +11,14 @@ sample is read.
   ctx<K>  Sleep-EDF-78 only: the run's blocks of the K epochs before and after each epoch, inside the epoch's own 20-epoch sequence
           (the sequences the sleep networks are trained and tested on; at a sequence edge the nearest epoch inside it is repeated);
           no labels are used                                                               -> (2K + 1) x the blocks
+  tcsp    (2026-12-08, BCI-IV-2a; EEGNet / EEG Conformer learn spatial filters per frequency band and pool power over short steps)
+          csp's filters (fitted on the run's training windows) applied to the fbcovt block: each band's 1-s windows stepped by 0.5 s,
+          the log of each filter's share of the window's filtered variance                 -> 9 * W * (6 or 4 * classes)
+  stk<K>  Sleep-EDF-78 only (2026-12-08), a second stage after the chain: the chain is refitted on 4 subject groups of the training
+          samples (GroupKFold) to give out-of-fold class probabilities for every training epoch; a second XGBoost (depth 4, 300
+          trees, learning rate 0.05, subsample and colsample 0.8) is fitted on the probabilities of each epoch and of the K epochs
+          before and after it inside its 20-epoch sequence (edges repeated, as ctx), and applied to the full chain's probabilities
+          of the validation and test epochs; neighbours are always the same recording, so the same subject and the same group
   hmm     Sleep-EDF-78 only, after the classifier: its probabilities are smoothed by forward-backward over each 20-epoch sequence,
           with stage transitions and stage frequencies counted on the training sequences; adds no features
 """
@@ -68,12 +76,18 @@ def tangent(Xc, C, nb, tr, chunk=1024):
     return out
 
 
-def csp(Xc, C, nb, tr, y, chunk=2048):
+def load_fbcovt(fs_work, ds):
+    d = os.path.join(fs_work, 'features', ds, 'fbcovt')
+    info = json.load(open(os.path.join(d, 'info.json')))
+    return np.load(os.path.join(d, 'X.npy'), mmap_mode='r'), int(info['n_steps'])
+
+
+def csp_filters(Xc, C, nb, tr, y, chunk=2048):
+    """csp's filters for every band (a list of (C, F) arrays), from the training windows tr."""
     from scipy.linalg import eigh
-    n = Xc.shape[0]
     tr = np.sort(tr)
     classes = np.unique(y[tr])
-    feats = []
+    out = []
     for b in range(nb):
         S = {c: np.zeros((C, C)) for c in classes}
         cnt = {c: 0 for c in classes}
@@ -96,6 +110,31 @@ def csp(Xc, C, nb, tr, y, chunk=2048):
                 _, V = eigh(S[c], S[c] + rest)
                 F.append(V[:, [0, 1, C - 2, C - 1]])
             F = np.concatenate(F, 1)
+        out.append(F)
+    return out
+
+
+def tcsp(Xt, C, nb, W, filters, chunk=1024):
+    """The filters applied to the 1-s band covariances of fbcovt (n, nb * W * P): log share of each filter's variance per step."""
+    n, P = Xt.shape[0], C * (C + 1) // 2
+    feats = []
+    for b in range(nb):
+        F = filters[b]
+        for w in range(W):
+            f = np.zeros((n, F.shape[1]), np.float32)
+            c0 = (b * W + w) * P
+            for s in range(0, n, chunk):
+                M = _ridge(_sym(np.asarray(Xt[s:s + chunk, c0:c0 + P], np.float64), C))
+                v = np.maximum(np.einsum('cj,ncd,dj->nj', F, M, F), 1e-30)
+                f[s:s + chunk] = np.log(v / v.sum(1, keepdims=True)).astype(np.float32)
+            feats.append(f)
+    return np.concatenate(feats, 1)
+
+
+def csp(Xc, C, nb, tr, y, chunk=2048):
+    n = Xc.shape[0]
+    feats = []
+    for b, F in enumerate(csp_filters(Xc, C, nb, tr, y, chunk)):
         f = np.zeros((n, F.shape[1]), np.float32)
         for s in range(0, n, chunk):
             v = np.einsum('cj,ncd,dj->nj', F, _band(Xc, np.arange(s, min(s + chunk, n)), b, C), F)
@@ -121,6 +160,38 @@ def context(X, meta, K):
     for o in [o for o in range(-K, K + 1) if o]:
         parts.append(X[s0 + np.clip(p + o, 0, SEQ - 1)])
     return np.concatenate(parts, 1)
+
+
+def stack(X, y, sp, groups, meta, seed, c, K, first, threads=4, log=print, n_groups=4, save=None):
+    """Second stage over the sequence (stk<K>); first = the full chain's (proba_val, proba_test) on sp's training samples;
+    returns ((proba_val, proba_test), record). save: a path for the first-stage probabilities (out-of-fold on the training samples,
+    the full chain's elsewhere), so other second stages can be fitted later without refitting the chain."""
+    import time
+    import gl_plus
+    from sklearn.model_selection import GroupKFold
+    from xgboost import XGBClassifier
+    t0 = time.time()
+    tr, va, te = sp['train'], sp['val'], sp['test']
+    pv, pt = first
+    ncls = pv.shape[1] if len(pv) else pt.shape[1]
+    P = np.zeros((len(y), ncls), np.float32)
+    for j, (a, b) in enumerate(GroupKFold(n_groups).split(tr, y[tr], groups[tr])):
+        (pb,), _ = gl_plus.fit_predict(X, y, tr[a], [tr[b]], seed, c, groups, threads=threads, log=lambda m: None)
+        P[tr[b]] = pb
+        log(f'stack: out-of-fold group {j + 1}/{n_groups} ({time.time() - t0:.0f} s)')
+    keep = ~np.isin(va, tr)                  # --trainval: validation epochs are training epochs and keep their out-of-fold values
+    P[va[keep]], P[te] = pv[keep], pt
+    if save:
+        np.savez_compressed(save, P=P.astype(np.float16), train=tr, val=va, test=te)
+    Z = context(P, meta, K)
+    clf = XGBClassifier(max_depth=4, n_estimators=300, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8, n_jobs=threads,
+                        random_state=seed, tree_method='hist')
+    clf.fit(Z[tr], y[tr])
+    out = tuple(clf.predict_proba(Z[e]).astype(np.float32) if len(e) else np.zeros((0, ncls), np.float32) for e in (va, te))
+    rec = dict(K=K, oof_groups=n_groups, stage2=dict(max_depth=4, n_estimators=300, learning_rate=0.05, subsample=0.8,
+               colsample_bytree=0.8), n_features=int(Z.shape[1]), seconds=round(time.time() - t0, 1))
+    log(f'stack: second stage on {Z.shape[1]} probabilities (+/-{K} epochs) in {time.time() - t0:.0f} s')
+    return out, rec
 
 
 def hmm(proba, idx, tr, y, meta):
@@ -169,7 +240,7 @@ def add(X, gens, ds, meta, sp, fs_work, log=print):
             X = context(np.asarray(X, np.float32), meta, int(g[3:]))
             info[g] = int(X.shape[1] - n0)
     extra = []
-    if {'ts', 'csp'} & set(gens):
+    if {'ts', 'csp', 'tcsp'} & set(gens):
         Xc, C, nb = load_fbcov(fs_work, ds)
         if 'ts' in gens:
             extra.append(tangent(Xc, C, nb, sp['train']))
@@ -177,6 +248,10 @@ def add(X, gens, ds, meta, sp, fs_work, log=print):
         if 'csp' in gens:
             extra.append(csp(Xc, C, nb, sp['train'], sp['y']))
             info['csp'] = int(extra[-1].shape[1])
+        if 'tcsp' in gens:
+            Xt, W = load_fbcovt(fs_work, ds)
+            extra.append(tcsp(Xt, C, nb, W, csp_filters(Xc, C, nb, sp['train'], sp['y'])))
+            info['tcsp'] = int(extra[-1].shape[1])
     if extra:
         X = np.concatenate([np.asarray(X, np.float32)] + extra, 1)
     log(f'generated: {info}')

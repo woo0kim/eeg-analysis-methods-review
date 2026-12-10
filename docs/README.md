@@ -10,6 +10,7 @@ docs/
 ├── reports/seed-stew/               the SEED, SEED-V and STEW report (every method), with DGCNN added
 ├── reports/review-paper/            the review-paper report: every method by dataset, patterns, target venues
 ├── reports/subject-cv/              every model under subject K-fold and LOSO (the protocol since 2026-11-29)
+├── reports/YYYY-MM-DD_<topic>/       from 2026-12-08 on, one folder per meeting (earlier reports are left as they are)
 └── templates/                       blank weekly report template
 ```
 
@@ -33,6 +34,7 @@ narrative that went to the weekly meeting.
 | 2026-11-29 | Subject K-fold for every model (now the protocol), LOSO, dDTF-GL under each protocol, each method in its paper's protocol | [report](reports/subject-cv/2026-11-29_subject-cv_weekly-report.docx) | [slides](reports/subject-cv/2026-11-29_subject-cv_weekly-slides.pptx) | [tools/folds](../tools/folds) (folds, fold injection, collection, tables) and the `subject-cv` experiment of every method ([atcnet](../methods/atcnet/experiments/subject-cv), [cbramod](../methods/cbramod/experiments/subject-cv), [ddtf-gl](../methods/ddtf-gl/experiments/subject-cv), [deepsleepnet](../methods/deepsleepnet/experiments/subject-cv), [dgcnn](../methods/dgcnn/experiments/subject-cv), [eeg-conformer](../methods/eeg-conformer/experiments/subject-cv), [eegnet](../methods/eegnet/experiments/subject-cv), [l-seqsleepnet](../methods/l-seqsleepnet/experiments/subject-cv), [labram](../methods/labram/experiments/subject-cv)); [eegnet/bciciv2a-paper-protocol](../methods/eegnet/experiments/bciciv2a-paper-protocol); [SUMMARY.md](../SUMMARY.md) Section 2 |
 | 2026-12-03 | Subject K-fold complete; the dDTF-GL feature-search settings (shared and per-dataset sets) ranked with every model; LOSO status (ATCNet on USC CARC) | [report](reports/subject-cv/2026-12-03_subject-cv_weekly-report.docx) | [slides](reports/subject-cv/2026-12-03_subject-cv_weekly-slides.pptx) | the `subject-cv` experiment of every method and [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (its K-fold runs in `logs/<target>/cv`); [tools/folds](../tools/folds); [SUMMARY.md](../SUMMARY.md) Section 2 |
 | 2026-11-30 | dDTF-GL: feature blocks and chain chosen per dataset | [report](reports/ddtf-gl/2026-11-30_ddtf-gl_weekly-report.docx) | [slides](reports/ddtf-gl/2026-11-30_ddtf-gl_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (the per-dataset search `code/fs_perds.py`, its runs in `logs/`, `results/perds_<target>.json`, the rank grid and figures); dDTF-GL+ from [ddtf-gl/feature-tuning](../methods/ddtf-gl/experiments/feature-tuning) |
+| 2026-12-08 | dDTF-GL where it trails: the per-dataset set extended, XGBoost tuning, FLOPs per sample, the best setting per dataset with every method, the feature pool; nested search and LOSO status | [report](reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-report.docx) | [slides](reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (`code/fs_improve.py`, `code/fs_xgb.py`, their runs in `logs/<target>/cv` and `logs/<target>/xgbtune`, `results/xgbtune`); [tools/folds](../tools/folds) (`pdx_ablation.py`, `xgb_summary.py`, `summary_tables.py`); [tools/count_flops.py](../tools/count_flops.py), [tools/flops_gl.py](../tools/flops_gl.py); [SUMMARY.md](../SUMMARY.md) Section 2 |
 
 Notes on how the reports relate to the committed code:
 
@@ -138,6 +140,16 @@ Notes on how the reports relate to the committed code:
   dDTF-GL variants: every feature, in- or cross-channel, raw or generated, size, and which variant used it (report Appendix A, slide 17;
   SUMMARY.md and methods/ddtf-gl/README.md); the deck now has 18 slides. Revised on 2026-12-08 with the XGBoost tuning of the
   settings below the top three (BCI-IV-2a, Sleep-EDF-78): no gain and no rank change (a lead under report Table 6, a finding on slide 9).
+
+- **dDTF-GL where it trails, 2026-12-08.** The first report in a folder of its own (`reports/2026-12-08_ddtf-gl-improvement/`);
+  from now on each meeting's report and slides get a new dated folder, and earlier ones are not revised. It covers the work since the
+  2026-12-03 meeting, which had been added to the 12/3 report as revisions (see above): the per-dataset set extended on CARC
+  (`feature-search/code/fs_improve.py`), the XGBoost tuning of the settings below the top three (`code/fs_xgb.py`, CARC, 2026-12-07 /
+  08), FLOPs per sample, the best dDTF-GL setting per dataset with every method, the feature pool, and the status of the nested search
+  (37 of 52 folds) and LOSO (paused on mcl-server from 2026-12-06). Made by `tools/folds/report/make_report_1208.py` (formatting from
+  the 2026-11-20 report) and `make_deck_1208.py` (first from the 12/3 deck with its fixed-split slide removed and its slide 9
+  duplicated for the XGBoost slide, pptx skill `add_slide.py` / `clean.py`; since then from its own output), figures from
+  `make_figs.py` (the report's Figure B is the 12/3 report's Figure C); every number from `tools/folds/results`.
 
 ## Templates
 
