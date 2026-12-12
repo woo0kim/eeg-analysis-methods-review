@@ -32,7 +32,9 @@ import numpy as np
 import gl
 
 BUNDLE = gl.BUNDLE
-DEFAULT = dict(feat=('ddtf',), dft=0.5, axb=True, proj=('lnt',), depth=3, trees=500, lr=0.1)
+DEFAULT = dict(feat=('ddtf',), dft=0.5, axb=True, proj=('lnt',), depth=3, trees=500, lr=0.1, clf='xgb')
+# clf (added 2026-12-10, feature search round 4): the final classifier, 'xgb' (XGBoost, the default and the paper's) or 'lda'
+# (shrinkage LDA, Ledoit-Wolf, on the standardised chain output: a parameter-free linear classifier for few training subjects)
 KINDS = ('ddtf', 'graph', 'spec', 'spect')
 PROJ = ('lnt', 'lda', 'svml', 'svmr')
 
@@ -48,6 +50,8 @@ def parse(s):
             v = bool(int(v))
         elif k in ('depth', 'trees'):
             v = int(v)
+        elif k == 'clf':
+            assert v in ('xgb', 'lda'), v
         else:
             v = float(v)
         c[k] = v
@@ -56,7 +60,7 @@ def parse(s):
 
 def name(c):
     return (f"feat={'+'.join(c['feat'])};dft={c['dft']:g};axb={int(c['axb'])};proj={'+'.join(c['proj']) or 'none'};"
-            f"depth={c['depth']};trees={c['trees']};lr={c['lr']:g}")
+            f"depth={c['depth']};trees={c['trees']};lr={c['lr']:g}" + ('' if c.get('clf', 'xgb') == 'xgb' else f";clf={c['clf']}"))
 
 
 def graph(Xd, C, chunk=8192):
@@ -183,6 +187,20 @@ def fit_predict(X, y, tr, evals, seed, c, groups, threads=8, cache=None, log=pri
     rec['n_features']['final'] = int(ftr.shape[1])
     log(f'classifier input {ftr.shape[1]}')
     t1 = time.time()
+    if c.get('clf', 'xgb') == 'lda':
+        from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+        sc = StandardScaler().fit(ftr)
+        lda = LinearDiscriminantAnalysis(solver='lsqr', shrinkage='auto').fit(sc.transform(ftr), ytr)
+        proba = lda.predict_proba(sc.transform(fev)) if len(fev) else np.zeros((0, len(np.unique(ytr))))
+        rec['model'] = {'trees': 0, 'nodes': 0, 'classes': int(len(np.unique(ytr))), 'final': 'shrinkage LDA'}
+        rec['seconds']['xgboost'] = round(time.time() - t1, 1)
+        rec['seconds']['fit_total'] = round(time.time() - t, 1)
+        log(f'shrinkage LDA on {ftr.shape[1]} inputs; fit in {rec["seconds"]["fit_total"]:.0f} s')
+        out, s0 = [], 0
+        for e in evals:
+            out.append(proba[s0:s0 + len(e)])
+            s0 += len(e)
+        return out, rec
     clf = BUNDLE.build_xgb(cfg)
     clf.set_params(n_jobs=threads, device=device, max_depth=c['depth'], n_estimators=c['trees'], learning_rate=c['lr'])
     xp = dict(xgb or {})

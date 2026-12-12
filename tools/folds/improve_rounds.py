@@ -1,6 +1,7 @@
 """Every number of the 2026-12-08..10 improvement rounds on the two settings where dDTF-GL stayed below the top three (BCI-IV-2a,
 Sleep-EDF-78), for SUMMARY.md and the 2026-12-10 report and deck: methods/ddtf-gl/experiments/feature-search/code/fs_improve2.py
-(round 2: new bands, physiology features, the second stage; round 3, BCI-IV-2a: time-resolved filter-bank CSP, sub-windows) and
+(round 2: new bands, physiology features, the second stage; round 3, BCI-IV-2a: time-resolved filter-bank CSP, sub-windows;
+round 4, BCI-IV-2a: xDAWN time-locked waveform, mirror augmentation, shrinkage LDA) and
 fs_stage2.py (Sleep-EDF-78: the second stage over longer context).
 
 For every candidate (trained on the training subjects, as every network; and on training + validation, a side result): the subject
@@ -30,6 +31,8 @@ LABEL = {'base': 'per-dataset set', 'slb': '+ sleep bands', 'slp': '+ sleep phys
          'stk10': '+ second stage (±10 epochs)', 'slb+slp+stk10': '+ sleep bands + physiology + second stage (±10)',
          'mib': '+ narrow mu / beta bands', 'mip': '+ motor-imagery physiology', 'mib+mip': '+ narrow bands + physiology',
          'tcsp': '+ time-resolved filter-bank CSP', 'crop5': '5 overlapping 3-s sub-windows',
+         'xdn': '+ xDAWN time-locked waveform', 'mirror': '+ mirrored training trials (augmentation)',
+         'xdn+mirror': '+ xDAWN waveform + mirrored training trials', 'lda': 'shrinkage-LDA final classifier',
          'L10': 'second stage ±10 epochs, inside the 20-epoch sequence', 'L50': 'second stage ±50 epochs, across the recording',
          'L100': 'second stage ±100 epochs, across the recording'}
 NAMES = {'BCIC-IV-2a': ['left hand', 'right hand', 'feet', 'tongue'], 'SleepEDF': ['W', 'N1', 'N2', 'N3', 'REM']}
@@ -68,7 +71,7 @@ def main():
     for r in json.load(open(os.path.join(col, 'runs.json'))):
         per.setdefault((r['dataset'], r['protocol'], r['model']), {})[(r['seed'], r['fold'])] = r['metrics']
     out = {}
-    for ds, rounds in (('SleepEDF', ('2', 'L')), ('BCIC-IV-2a', ('2', '3'))):
+    for ds, rounds in (('SleepEDF', ('2', 'L')), ('BCIC-IV-2a', ('2', '3', '4'))):
         h = st.head(ds)
         others = [r for r in st.ranked(ds, 'kfold', t.res) if not r['model'].startswith('ddtf')]
         prev = t.res[(ds, 'kfold', {'SleepEDF': 'ddtf-gl-pdx', 'BCIC-IV-2a': 'ddtf-gl-pd'}[ds])]

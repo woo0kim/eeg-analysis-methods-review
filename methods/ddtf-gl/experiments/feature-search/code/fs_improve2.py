@@ -21,6 +21,15 @@ BCI-IV-2a; models ddtf-gl-pdx3, runs under improve3/):
      trial; every sub-window trains, the 5 predictions of a test trial are averaged
   BCI-IV-2a     base | +tcsp | crop5
 
+Round 4 (--round 4, added 2026-12-10 at the user's request, from BCI-IV-2a's characteristics and what EEGNet / EEG Conformer /
+ATCNet share; model ddtf-gl-pdx4, runs under improve4/):
+  7  xdn (fs_gen.py): xDAWN spatial filters on the time-locked waveform (erp block, 0.5-12 Hz at 25 Hz), fitted on the run's training
+     subjects; filtered time courses and correlations with each class's template (cross-fitted by subject for training windows)
+  8  mirror (fs_run.py --mirror): the left-right mirrored training windows added with the hand labels swapped (5 training subjects per
+     fold; more subjects were the only thing that helped). The networks' shared trainer used no augmentation: reported as such
+  9  lda (gl_plus clf=lda): shrinkage LDA instead of XGBoost as the final classifier, on the same chain output
+  BCI-IV-2a     base | +xdn | mirror | +xdn mirror | lda
+
 Candidates, fixed before any run, on the per-dataset set's blocks and chain (results/finals.json pd_full_<target>); on Sleep-EDF-78
 with the +/-2-epoch context (ctx2) that every fold of the extension chose:
   BCI-IV-2a     base | +mib | +mip | +mib+mip
@@ -40,7 +49,7 @@ For one target and outer fold k:
   shared  BCI-IV-2a only: the shared set trained on the training and validation subjects (model ddtf-gl-shared-tv), item 1 alone
 Inner and final runs go into one pool (the finals do not depend on the choice). No test subject of a fold is used to choose.
 
-  python fs_improve2.py --target T --outer K [--round 2|3] [--workers 3] [--threads 6]
+  python fs_improve2.py --target T --outer K [--round 2|3|4] [--workers 3] [--threads 6]
 Writes $FS_RESULTS/improve<round>/<target>__fold<K>.json. Re-running skips every run that exists.
 """
 import argparse
@@ -68,6 +77,8 @@ CANDS = {   # (name, added blocks, gen, sub-windows)
                  ('slb+slp+stk10', ['slb', 'slp'], ['ctx2', 'stk10'], 0)],
 }
 ROUND3 = {'BCIC-IV-2a': [('base', [], [], 0), ('tcsp', [], ['tcsp'], 0), ('crop5', [], [], 5)]}
+ROUND4 = {'BCIC-IV-2a': [('base', [], [], 0), ('xdn', [], ['xdn'], 0), ('mirror', [], [], 0, {'mirror': True}),
+                         ('xdn+mirror', [], ['xdn'], 0, {'mirror': True}), ('lda', [], [], 0, {'clf': 'lda'})]}
 BASE_INNER = {'BCIC-IV-2a': 'base', 'SleepEDF': 'ctx2'}          # fs_improve.py's candidate with the same configuration
 BASE_MODEL = {'BCIC-IV-2a': 'ddtf-gl-pd-tv', 'SleepEDF': 'ddtf-gl-pdx-tv'}
 BASE_FINAL = {'BCIC-IV-2a': None, 'SleepEDF': 'ctx2'}        # the base's train-only final: the per-dataset set's K-fold run (BCI-IV-2a),
@@ -79,7 +90,7 @@ class Improve2:
     def __init__(self, a):
         self.a, self.t = a, ALL_TARGETS[a.target]
         self.feat, self.chain = pd_config(a.target)
-        self.cands = (ROUND3 if a.round == 3 else CANDS)[a.target]
+        self.cands = {2: CANDS, 3: ROUND3, 4: ROUND4}[a.round][a.target]
         self.model = MODEL if a.round == 2 else f'ddtf-gl-pdx{a.round}'
         self.root = os.path.join(RUNS, a.target, f'improve{a.round}', f'fold{a.outer:03d}')
         self.pool = ThreadPoolExecutor(a.workers)
@@ -87,7 +98,7 @@ class Improve2:
         self.out_path = os.path.join(RESULTS, f'improve{a.round}', f'{a.target}__fold{a.outer:03d}.json')
         os.makedirs(os.path.dirname(self.out_path), exist_ok=True)
         self.out = dict(target=a.target, outer_fold=a.outer, round=a.round, inner_k=INNER_K, metric=self.t['select'], tie=TIE, base_blocks=self.feat,
-                        chain=self.chain, candidates=[dict(name=n, add_blocks=b, gen=g, crops=k) for n, b, g, k in self.cands], final_trainval=True,
+                        chain=self.chain, candidates=[dict(name=c[0], add_blocks=c[1], gen=c[2], crops=c[3], **(c[4] if len(c) > 4 else {})) for c in self.cands], final_trainval=True,
                         started=time.strftime('%Y-%m-%dT%H:%M:%S'))
 
     def log(self, msg):
@@ -98,9 +109,12 @@ class Improve2:
         os.replace(self.out_path + '.tmp', self.out_path)
 
     def launch(self, cand, protocol, out, seed, trainval):
-        _, blocks, gens, crops = cand
-        return self.pool.submit(run, self.a.target, canon('+'.join([self.feat] + blocks)), self.chain, 'none', self.a.outer, seed,
-                                self.a.threads, True, protocol, out, None, ','.join(gens) or None, None, trainval, crops)
+        _, blocks, gens, crops = cand[:4]
+        opt = cand[4] if len(cand) > 4 else {}
+        chain = self.chain + (f";clf={opt['clf']}" if opt.get('clf') else '')
+        return self.pool.submit(run, self.a.target, canon('+'.join([self.feat] + blocks)), chain, 'none', self.a.outer, seed,
+                                self.a.threads, True, protocol, out, None, ','.join(gens) or None, None, trainval, crops,
+                                bool(opt.get('mirror')))
 
     def submit(self):
         futs = []
@@ -134,7 +148,7 @@ class Improve2:
 
     def select(self):
         res = {}
-        for name, _, _, _ in self.cands:
+        for name in [c[0] for c in self.cands]:
             try:
                 ys, ps, qs = [], [], []
                 for j in range(INNER_K):
@@ -185,7 +199,7 @@ class Improve2:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--target', required=True, choices=list(CANDS))
-    ap.add_argument('--round', type=int, default=2, choices=[2, 3])
+    ap.add_argument('--round', type=int, default=2, choices=[2, 3, 4])
     ap.add_argument('--outer', type=int, required=True)
     ap.add_argument('--workers', type=int, default=3)
     ap.add_argument('--threads', type=int, default=6)

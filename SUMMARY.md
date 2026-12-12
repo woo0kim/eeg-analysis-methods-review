@@ -596,6 +596,86 @@ settings picked with hindsight adds at most 0.004, and on two of the three bases
 one validation subject per fold, often picks a setting that is better on validation and worse on test. What separates these settings
 from the first places is the features (motor imagery) and the context (sleep), not XGBoost.
 
+### Second and third improvement rounds (Sleep-EDF-78, BCI-IV-2a)
+
+Added 2026-12-10 (report and slides: [docs/reports/2026-12-10_ddtf-gl-sleep-bci](docs/reports/2026-12-10_ddtf-gl-sleep-bci); round 4
+on BCI-IV-2a: [docs/reports/2026-12-11_ddtf-gl-bci](docs/reports/2026-12-11_ddtf-gl-bci)). After
+the extension and the XGBoost tuning, the two settings where dDTF-GL stayed below the top three got new candidates, fixed before any
+run and chosen in each fold by 3-fold cross-validation over its non-test subjects, as the extension
+(`methods/ddtf-gl/experiments/feature-search/code/fs_improve2.py`, rounds 2 and 3; `fs_stage2.py`). Every ranked model trains on the
+fold's training subjects only, as every network; dDTF-GL trained on the training and validation subjects as well is a side result
+(the networks spend those subjects on choosing their epoch). The new features come from the sleep-scoring rules (AASM) and the
+motor-imagery literature and were tested on synthetic signals; the only labelled data looked at before designing them is the
+previous setting's confusion on the validation subjects (feet on BCI-IV-2a; N1 and N3 on Sleep-EDF-78).
+
+- Sleep-EDF-78: sleep bands (`slb`: 11 bands with slow waves and spindles, ratios, spectral edge), scoring-rule features (`slp`: share
+  of the epoch with slow waves over 75 µV, K-complexes, spindle detection, alpha vs theta, eye movements, sharp transients) and a
+  second stage (`stk10`: a second XGBoost on the first stage's probabilities of the ±10 epochs inside the 20-epoch sequence the
+  networks see, fitted on out-of-fold probabilities of the training subjects). Longer context (±50 / ±100 epochs of the recording;
+  ±100 is L-SeqSleepNet's 200 epochs) is reported apart: it exceeds the other networks' 20-epoch sequences.
+- BCI-IV-2a: narrow mu / beta bands (`mib`), motor-imagery physiology (`mip`: Laplacians at C3 / C1 / Cz / C2 / C4 / FCz / CPz, each
+  trial's mu and beta peak, hand / feet / tongue contrasts), and two mechanisms of the networks ranked above: time-resolved
+  filter-bank CSP (`tcsp`, as EEGNet / EEG Conformer) and 5 overlapping sub-windows (`crop5`, as ATCNet). Round 4 (2026-12-11), from
+  the data's character (each trial starts at the cue, so a time-locked response is part of it; 5 training subjects per fold; a
+  left-right symmetric montage) and what EEGNet / EEG Conformer share (spatial filters on the time-locked signal): `xdn` (xDAWN
+  spatial filters fitted on the training subjects, on the 0.5-12 Hz waveform at 25 Hz; filtered time courses and correlations with
+  class templates cross-fitted by subject), `mirror` (each training trial added left-right mirrored, hand labels swapped; an
+  augmentation the networks' shared trainer did not use) and `lda` (shrinkage LDA instead of XGBoost).
+
+<!-- folds:improverounds -->
+**Sleep-EDF-78** (kappa; previous best 0.738, rank alone 5 / 9)
+
+| Round | Candidate | Score | Change (p) | Rank alone | vs. L-SeqSleepNet (p) | Train + val (side) | Chosen (folds) |
+|---|---|---|---|---|---|---|---|
+| features | per-dataset set + ±2 epochs (previous best) | 0.738 | – | 5 / 9 | p = 0.027 | 0.743 | 0 of 10 |
+| features | + sleep bands | 0.750 | +0.012 (p = 0.004) | 2 / 9 | p = 0.846 | 0.753 | 0 of 10 |
+| features | + sleep physiology | 0.748 | +0.010 (p = 0.049) | 2 / 9 | p = 1.000 | 0.751 | 0 of 10 |
+| features | + sleep bands + physiology | 0.756 | +0.017 (p = 0.002) | 1 / 9 | p = 0.375 | 0.758 | 0 of 10 |
+| features | + second stage (±10 epochs) | 0.751 | +0.013 (p = 0.004) | 1 / 9 | p = 0.846 | 0.757 | 0 of 10 |
+| features | + sleep bands + physiology + second stage (±10) | 0.765 | +0.027 (p = 0.002) | 1 / 9 | p = 0.027 | 0.768 | 10 of 10 |
+| longer second stage | second stage ±10 epochs, inside the 20-epoch sequence | 0.765 | – | 1 / 9 | p = 0.027 | 0.768 | 0 of 10 |
+| longer second stage | second stage ±50 epochs, across the recording | 0.776 | +0.012 (p = 0.002) | 1 / 9 | p = 0.002 | 0.781 | 0 of 10 |
+| longer second stage | second stage ±100 epochs, across the recording | 0.778 | +0.013 (p = 0.002) | 1 / 9 | p = 0.002 | 0.781 | 10 of 10 |
+
+**BCI-IV-2a** (balanced acc; previous best 0.501, rank alone 5 / 8)
+
+| Round | Candidate | Score | Change (p) | Rank alone | vs. EEG Conformer (p) | Train + val (side) | Chosen (folds) |
+|---|---|---|---|---|---|---|---|
+| features | per-dataset set (previous best) | 0.501 | – | 5 / 8 | p = 0.008 | 0.519 | 3 of 3 |
+| features | + narrow mu / beta bands | 0.506 | +0.005 (p = 0.574) | 5 / 8 | p = 0.008 | 0.517 | 0 of 3 |
+| features | + motor-imagery physiology | 0.487 | −0.014 (p = 0.012) | 7 / 8 | p = 0.004 | 0.503 | 0 of 3 |
+| features | + narrow bands + physiology | 0.489 | −0.012 (p = 0.203) | 7 / 8 | p = 0.008 | 0.497 | 0 of 3 |
+| from the networks | + time-resolved filter-bank CSP | 0.497 | −0.004 (p = 0.820) | 5 / 8 | p = 0.008 | 0.531 | 0 of 3 |
+| from the networks | 5 overlapping 3-s sub-windows | 0.423 | −0.078 (p = 0.004) | 7 / 8 | p = 0.004 | 0.445 | 0 of 3 |
+| time-locked waveform, augmentation | + xDAWN time-locked waveform | 0.528 | +0.026 (p = 0.025) | 3 / 8 | p = 0.039 | 0.542 | 0 of 3 |
+| time-locked waveform, augmentation | + mirrored training trials (augmentation) | 0.512 | +0.011 (p = 0.074) | 4 / 8 | p = 0.008 | 0.532 | 0 of 3 |
+| time-locked waveform, augmentation | + xDAWN waveform + mirrored training trials | 0.535 | +0.034 (p = 0.004) | 2 / 8 | p = 0.097 | 0.551 | 3 of 3 |
+| time-locked waveform, augmentation | shrinkage-LDA final classifier | 0.509 | +0.008 (p = 0.055) | 5 / 8 | p = 0.008 | 0.519 | 0 of 3 |
+<!-- /folds:improverounds -->
+
+![Sleep-EDF-78: every method's κ and recall per stage, previous vs new dDTF-GL setting](docs/figures/subject-cv_sleep_improved.png)
+
+![BCI-IV-2a: every method's balanced accuracy and recall per class, previous vs round-4 dDTF-GL setting](docs/figures/subject-cv_bci_improved.png)
+
+**Sleep-EDF-78: from fifth to first.** Every fold chose sleep bands + scoring-rule features + the second stage: κ 0.738 → 0.765
+(p = 0.002), rank 1 of 9, above every network (L-SeqSleepNet 0.750, p = 0.027; DeepSleepNet 0.746, p = 0.014; LaBraM-Base 0.743,
+p = 0.002). Each part helps on its own; without the second stage the features reach 0.756, nominally first but level with
+L-SeqSleepNet (p = 0.38). The largest gain is REM recall (0.74 → 0.82). With L-SeqSleepNet's own 200-epoch context every fold chose
+±100: κ 0.778 (p = 0.002 against L-SeqSleepNet). **BCI-IV-2a: rounds 2-3 no gain, round 4 from fifth to second.** Every fold of rounds 2 and 3
+kept the per-dataset set (0.501, fifth); the physiology block and the sub-windows hurt, the narrow bands and time-resolved CSP are
+within noise, and only more training subjects helped. In round 4 every fold chose the xDAWN waveform with mirrored training trials:
+0.501 → 0.535 (p = 0.004), rank 2 of 8, level with ATCNet (0.535, p = 0.20), EEGNet (p = 0.91) and EEG Conformer (0.550, p = 0.097;
+the previous setting was below it, p = 0.008). Without the augmentation the networks did not get, the xDAWN waveform alone reaches
+0.528 (p = 0.025 against the previous setting), third, level with ATCNet and EEGNet but still below EEG Conformer (p = 0.039).
+The time-locked waveform is partly the response to the arrow cue and eye movements, for every model on this dataset. Compute: 25.8
+MFLOPs per trial at most (the RBF SVM projection counted with every one of the doubled training trials as a support vector;
+EEGNet 29.0, ATCNet 43.1, EEG Conformer 103). Numbers: `tools/folds/improve_rounds.py` (`results/improve_rounds.json`). Compute
+(tools/flops_gl.py, the conventions of the compute table): the new sleep setting needs 8.6 MFLOPs per 30-s epoch (the previous best
+1.2): the scoring-rule features 5.8 (five zero-phase band-pass filters per channel, a Hilbert envelope), the sleep bands 1.3, the
+earlier blocks 1.4, both XGBoost stages 0.07 (the second stage's context reuses the neighbours' first-stage probabilities); the
+200-epoch second stage costs the same. Of the sleep networks only L-SeqSleepNet (4.0) and DGCNN (6.6) are cheaper; EEGNet needs 30.5,
+DeepSleepNet 146, LaBraM-Base 741.
+
 ### Best dDTF-GL setting per dataset, with every method
 
 For each dataset: the dDTF-GL setting with the best rank alone with the other methods under subject K-fold (on equal rank, the one with

@@ -35,6 +35,8 @@ narrative that went to the weekly meeting.
 | 2026-12-03 | Subject K-fold complete; the dDTF-GL feature-search settings (shared and per-dataset sets) ranked with every model; LOSO status (ATCNet on USC CARC) | [report](reports/subject-cv/2026-12-03_subject-cv_weekly-report.docx) | [slides](reports/subject-cv/2026-12-03_subject-cv_weekly-slides.pptx) | the `subject-cv` experiment of every method and [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (its K-fold runs in `logs/<target>/cv`); [tools/folds](../tools/folds); [SUMMARY.md](../SUMMARY.md) Section 2 |
 | 2026-11-30 | dDTF-GL: feature blocks and chain chosen per dataset | [report](reports/ddtf-gl/2026-11-30_ddtf-gl_weekly-report.docx) | [slides](reports/ddtf-gl/2026-11-30_ddtf-gl_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (the per-dataset search `code/fs_perds.py`, its runs in `logs/`, `results/perds_<target>.json`, the rank grid and figures); dDTF-GL+ from [ddtf-gl/feature-tuning](../methods/ddtf-gl/experiments/feature-tuning) |
 | 2026-12-08 | dDTF-GL where it trails: the per-dataset set extended, XGBoost tuning, FLOPs per sample, the best setting per dataset with every method, the feature pool; nested search and LOSO status | [report](reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-report.docx) | [slides](reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (`code/fs_improve.py`, `code/fs_xgb.py`, their runs in `logs/<target>/cv` and `logs/<target>/xgbtune`, `results/xgbtune`); [tools/folds](../tools/folds) (`pdx_ablation.py`, `xgb_summary.py`, `summary_tables.py`); [tools/count_flops.py](../tools/count_flops.py), [tools/flops_gl.py](../tools/flops_gl.py); [SUMMARY.md](../SUMMARY.md) Section 2 |
+| 2026-12-10 | dDTF-GL where it trailed: Sleep-EDF-78 from fifth to first (sleep bands, scoring-rule features, a second stage over the 20-epoch sequence); BCI-IV-2a unchanged after two rounds (new features, the networks' mechanisms) | [report](reports/2026-12-10_ddtf-gl-sleep-bci/2026-12-10_ddtf-gl-sleep-bci_weekly-report.docx) | [slides](reports/2026-12-10_ddtf-gl-sleep-bci/2026-12-10_ddtf-gl-sleep-bci_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (`code/fs_improve2.py`, `code/fs_stage2.py`, `code/fs_features.py`, runs in `logs/<target>/improve2`, `improve3`, results in `results/improve2`, `improve3`, `improve2L`); [tools/folds](../tools/folds) (`improve_rounds.py`, `improve2_summary.py`); [SUMMARY.md](../SUMMARY.md) Section 2 |
+| 2026-12-11 | dDTF-GL on BCI-IV-2a: round 4 (xDAWN time-locked waveform, mirrored training trials, shrinkage LDA) takes it from fifth to second, level with the three networks above; compute of the new BCI-IV-2a and Sleep-EDF-78 settings | [report](reports/2026-12-11_ddtf-gl-bci/2026-12-11_ddtf-gl-bci_weekly-report.docx) | [slides](reports/2026-12-11_ddtf-gl-bci/2026-12-11_ddtf-gl-bci_weekly-slides.pptx) | [ddtf-gl/feature-search](../methods/ddtf-gl/experiments/feature-search) (`code/fs_improve2.py --round 4`, `code/fs_features.py` `erp` / `--mirror`, `code/fs_gen.py` `xdn`, runs in `logs/BCIC-IV-2a/improve4`, results in `results/improve4`); [gl_plus.py](../methods/ddtf-gl/code/gl_plus.py) (`clf=lda`); [tools/folds](../tools/folds) (`improve_rounds.py`); [tools/flops_gl.py](../tools/flops_gl.py); [SUMMARY.md](../SUMMARY.md) Section 2 |
 
 Notes on how the reports relate to the committed code:
 
@@ -150,6 +152,24 @@ Notes on how the reports relate to the committed code:
   the 2026-11-20 report) and `make_deck_1208.py` (first from the 12/3 deck with its fixed-split slide removed and its slide 9
   duplicated for the XGBoost slide, pptx skill `add_slide.py` / `clean.py`; since then from its own output), figures from
   `make_figs.py` (the report's Figure B is the 12/3 report's Figure C); every number from `tools/folds/results`.
+
+- **dDTF-GL where it trailed, 2026-12-10.** In its own folder (`reports/2026-12-10_ddtf-gl-sleep-bci/`). New runs on USC CARC (CPU):
+  fs_improve2.py rounds 2 (both datasets) and 3 (BCI-IV-2a), fs_stage2.py (Sleep-EDF-78); the new feature blocks were extracted on
+  mcl-server2 (BCI-IV-2a's data relayed from mcl-server, which was not used for computing). The training rule agreed on 2026-12-08:
+  every ranked model trains on the training subjects only; training + validation is a side result. Made by
+  `tools/folds/report/make_report_1210.py` (formatting from the 2026-11-20 report) and `make_deck_1210.py` (first from the 12/8 deck,
+  slides reordered and the rest dropped with the pptx skill's clean.py; since then from its own output), Figure A by
+  `make_figs_1210.py` (also `docs/figures/subject-cv_sleep_improved.png` in SUMMARY.md); every number from
+  `tools/folds/results/improve_rounds.json` (`tools/folds/improve_rounds.py`) and `tools/folds/results`.
+
+- **dDTF-GL on BCI-IV-2a, 2026-12-11.** In its own folder (`reports/2026-12-11_ddtf-gl-bci/`). New runs on USC CARC (CPU):
+  fs_improve2.py --round 4 on BCI-IV-2a; the new `erp` and mirrored blocks were extracted on mcl-server2 and checked (mirrored asymmetry =
+  minus the original, mirrored waveforms = channel-swapped originals). The mirrored training trials are an augmentation the networks'
+  shared trainer did not use; the report gives the setting with and without it. Made by `tools/folds/report/make_report_1211.py`
+  (formatting from the 2026-11-20 report) and `make_deck_1211.py` (first from the 12/10 deck, slides reordered and one dropped with the
+  pptx skill's clean.py; since then from its own output), Figure A by `make_figs_1211.py` (also
+  `docs/figures/subject-cv_bci_improved.png`); every number from `tools/folds/results/improve_rounds.json`, the round-4 records,
+  `tools/flops_gl.json` and `tools/flops.json`.
 
 ## Templates
 

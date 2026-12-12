@@ -8,6 +8,11 @@ wavelet blocks' energies; window FFT 2.5 T log2 T and segment FFTs S * 2.5 fs lo
 (2-s segments) + 60 T; Welch spectra K * 2.5 L log2 L per channel and 8 per complex multiply-add per pair, segment and bin up to 50 Hz
 (coh, icoh, wpli share them); fbcov / ts / csp: 9 band-pass filters (80 T per channel), band covariances 2 C^2 T, tangent space 14 C^3
 per band, CSP 2 C^2 per filter; ctx (Sleep-EDF-78): no new feature work; hmm: negligible.
+Added 2026-12-10 (fs_improve2.py's sleep blocks): slb Welch (4-s segments, half overlap) + 2 FFTs (the signal below 2 Hz) + T; slp
+5 band-pass filters (80 T each) + Hilbert (2 FFTs) + 20 T (waves, runs, slopes); the 2-s segment FFTs both use, once; stk<K> (and
+fs_stage2.py's longer context): a second XGBoost, n_estimators x classes trees of its depth, on the neighbours' first-stage
+probabilities, which are computed for those epochs anyway. Round 4 (BCI-IV-2a): xdn one band-pass filter per channel (80 T), the
+xDAWN projection 2 C F T/8 (F = 8 filters) and the template correlations (6 F T/8 per class); mirror is training only (no inference cost).
 """
 import math
 
@@ -59,6 +64,17 @@ def features(pipe, blocks, gens):
         L = min(T, 2 * fs)
         K = max(1, (T - L) // (L // 2) + 1)
         out['entropy / fractal'] = C * (K * fft(L) + 60 * T)
+    if b & {'slb', 'slp'}:
+        out['sleep 2-s segment FFTs'] = C * (T // (2 * fs)) * (fft(2 * fs) + 2 * fs)
+    if 'slb' in b:
+        L = min(T, 4 * fs)
+        K = max(1, (T - L) // (L // 2) + 1)
+        out['sleep bands (Welch, slow-wave amplitude)'] = C * (K * fft(L) + 2 * fft(T) + T)
+    if 'slp' in b:
+        out['sleep physiology (filters, Hilbert, events)'] = C * (5 * 80 * T + 2 * fft(T) + 20 * T)
+    if 'xdn' in gens:
+        n8, F = -(-T // 8), 8
+        out['xDAWN waveform (filter, projection, templates)'] = C * 80 * T + 2 * C * F * n8 + 6 * F * n8 * 4
     if set(gens) & {'ts', 'csp'}:
         f = 9 * (80 * C * T + 2 * C * C * T)
         if 'ts' in gens:
@@ -80,4 +96,7 @@ def classifier(m):
         n_sv = m['n_train'] if m['n_train'] <= 8000 else 1000
         f += 2 * n_sv * sel + 2 * n_sv * nf['svmr']
     f += m['model']['trees'] * int(chain['depth'])
+    if m.get('stack'):                       # second stage: n_estimators trees per class
+        s2 = m['stack']['stage2']
+        f += s2['n_estimators'] * m['model'].get('classes', 1) * s2['max_depth']
     return f, ('svmr' in nf)

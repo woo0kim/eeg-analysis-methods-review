@@ -14,6 +14,11 @@ sample is read.
   tcsp    (2026-12-08, BCI-IV-2a; EEGNet / EEG Conformer learn spatial filters per frequency band and pool power over short steps)
           csp's filters (fitted on the run's training windows) applied to the fbcovt block: each band's 1-s windows stepped by 0.5 s,
           the log of each filter's share of the window's filtered variance                 -> 9 * W * (6 or 4 * classes)
+  xdn     (2026-12-10, round 4, BCI-IV-2a; EEGNet / EEG Conformer apply learned spatial filters to the time-locked signal) xDAWN on
+          the erp block (0.5-12 Hz, 25 Hz): per class, the 2 generalised eigenvectors of the class-average response's covariance
+          against the training windows' covariance (both from the run's training windows); each window's filtered time courses, and
+          its correlation with each class's filtered template, overall and per filter; a training window's templates leave out its
+          own subject (cross-fitted), so its correlations are not in-sample               -> 8 * T + 4 + 32 (4 classes)
   stk<K>  Sleep-EDF-78 only (2026-12-08), a second stage after the chain: the chain is refitted on 4 subject groups of the training
           samples (GroupKFold) to give out-of-fold class probabilities for every training epoch; a second XGBoost (depth 4, 300
           trees, learning rate 0.05, subsample and colsample 0.8) is fitted on the probabilities of each epoch and of the K epochs
@@ -129,6 +134,49 @@ def tcsp(Xt, C, nb, W, filters, chunk=1024):
                 f[s:s + chunk] = np.log(v / v.sum(1, keepdims=True)).astype(np.float32)
             feats.append(f)
     return np.concatenate(feats, 1)
+
+
+def load_erp(fs_work, ds):
+    d = os.path.join(fs_work, 'features', ds, 'erp')
+    info = json.load(open(os.path.join(d, 'info.json')))
+    return np.load(os.path.join(d, 'X.npy'), mmap_mode='r'), int(info['n_channels']), int(info['n_times'])
+
+
+def xdawn(E, C, T, tr, y, groups, nf=2):
+    """xDAWN features (see the module docstring) for every window of E (n, C * T)."""
+    from scipy.linalg import eigh
+    tr = np.sort(tr)
+    classes = np.unique(y[tr])
+    X = np.asarray(E, np.float64).reshape(-1, C, T)
+    Xt = X[tr]
+    Cx = np.einsum('nct,ndt->cd', Xt, Xt) / (len(tr) * T)
+    Cx += 1e-3 * np.trace(Cx) / C * np.eye(C)
+    F = []
+    for k in classes:
+        P = Xt[y[tr] == k].mean(0)
+        _, V = eigh(P @ P.T / T, Cx)
+        F.append(V[:, -nf:])
+    F = np.concatenate(F, 1)                                             # (C, nf * K)
+    S = np.einsum('cf,nct->nft', F, X)                                   # filtered time courses (n, nf * K, T)
+
+    def corr(a, b):                                                      # correlation of (n, f, T) with (f, T), overall and per filter
+        a = a - a.mean(-1, keepdims=True)
+        b = b - b.mean(-1, keepdims=True)
+        per = (a * b).sum(-1) / np.maximum(np.sqrt((a ** 2).sum(-1) * (b ** 2).sum(-1)), 1e-12)
+        tot = (a * b).sum((-1, -2)) / np.maximum(np.sqrt((a ** 2).sum((-1, -2)) * (b ** 2).sum((-1, -2))), 1e-12)
+        return tot, per
+    ytr, gtr = y[tr], np.asarray(groups)[tr]
+    proto = {k: S[tr][ytr == k].mean(0) for k in classes}                # all training windows: for every non-training window
+    tot = np.zeros((len(X), len(classes)))
+    per = np.zeros((len(X), len(classes), F.shape[1]))
+    for j, k in enumerate(classes):
+        tot[:, j], per[:, j] = corr(S, proto[k])
+    for g in np.unique(gtr):                                             # training windows: templates without their own subject
+        rows = tr[gtr == g]
+        for j, k in enumerate(classes):
+            m = (ytr == k) & (gtr != g)
+            tot[rows, j], per[rows, j] = corr(S[rows], S[tr][m].mean(0))
+    return np.concatenate([S.reshape(len(X), -1), tot, per.reshape(len(X), -1)], 1).astype(np.float32)
 
 
 def csp(Xc, C, nb, tr, y, chunk=2048):
@@ -252,6 +300,12 @@ def add(X, gens, ds, meta, sp, fs_work, log=print):
             Xt, W = load_fbcovt(fs_work, ds)
             extra.append(tcsp(Xt, C, nb, W, csp_filters(Xc, C, nb, sp['train'], sp['y'])))
             info['tcsp'] = int(extra[-1].shape[1])
+    if 'xdn' in gens:
+        E, C, T = load_erp(fs_work, ds)
+        if X.shape[0] == 2 * E.shape[0]:                                 # fs_run.py --mirror: the mirrored windows follow
+            E = np.concatenate([np.asarray(E), np.asarray(load_erp(fs_work, f'{ds}__mirror')[0])])
+        extra.append(xdawn(E, C, T, sp['train'], sp['y'], sp['groups']))
+        info['xdn'] = int(extra[-1].shape[1])
     if extra:
         X = np.concatenate([np.asarray(X, np.float32)] + extra, 1)
     log(f'generated: {info}')

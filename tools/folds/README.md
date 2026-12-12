@@ -100,6 +100,16 @@ python tools/folds/xgb_summary.py tools/folds/results
 python tools/folds/report/make_report_1208.py . <figs> docs/reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-report.docx
 python tools/folds/report/make_deck_1208.py . <figs> docs/reports/2026-12-08_ddtf-gl-improvement/2026-12-08_ddtf-gl-improvement_weekly-slides.pptx \
     <out.pptx>                                                     # its own base, like the 12/3 deck
+# the 12/10 ones (improvement rounds on Sleep-EDF-78 and BCI-IV-2a):
+python tools/folds/improve_rounds.py tools/folds/results                       # results/improve_rounds.json
+python tools/folds/report/make_figs_1210.py . <figs>                           # Figure A; copy fig_sleep.png to docs/figures/subject-cv_sleep_improved.png
+python tools/folds/report/make_report_1210.py . <figs> docs/reports/2026-12-10_ddtf-gl-sleep-bci/2026-12-10_ddtf-gl-sleep-bci_weekly-report.docx
+python tools/folds/report/make_deck_1210.py . <figs> docs/reports/2026-12-10_ddtf-gl-sleep-bci/2026-12-10_ddtf-gl-sleep-bci_weekly-slides.pptx <out.pptx>
+# the 12/11 ones (round 4 on BCI-IV-2a):
+python tools/flops_gl.py                                                       # tools/flops_gl.json (FLOPs of the new settings)
+python tools/folds/report/make_figs_1211.py . <figs>                           # Figure A; copy fig_bci.png to docs/figures/subject-cv_bci_improved.png
+python tools/folds/report/make_report_1211.py . <figs> docs/reports/2026-12-11_ddtf-gl-bci/2026-12-11_ddtf-gl-bci_weekly-report.docx
+python tools/folds/report/make_deck_1211.py . <figs> docs/reports/2026-12-11_ddtf-gl-bci/2026-12-11_ddtf-gl-bci_weekly-slides.pptx <out.pptx>
 ```
 
 The prose of SUMMARY.md Section 2, the report and the deck states numbers that the scripts do not check: re-read it against the new

@@ -38,6 +38,12 @@ MLABEL = {'eegnet': 'EEGNet', 'conformer': 'EEG Conformer', 'bd-atcnet': 'ATCNet
           'ddtf-gl-shared': 'dDTF-GL shared set', 'ddtf-gl-pd': 'dDTF-GL per-dataset set', 'ddtf-gl-mi': 'dDTF-GL motor-imagery set',
           'ddtf-gl-nested': 'dDTF-GL+ per dataset, nested', 'ddtf-gl-nested-g0': 'dDTF-GL+ per dataset, nested, no threshold',
           'ddtf-gl-nested-all': 'dDTF-GL+ all blocks, nested', 'ddtf-gl-pdx': 'dDTF-GL per-dataset set, extended',
+          'ddtf-gl-pdx2': 'dDTF-GL per-dataset set, round 2', 'ddtf-gl-pdx2-tv': 'dDTF-GL per-dataset set, round 2 (train + val)',
+          'ddtf-gl-pdx2L': 'dDTF-GL per-dataset set, round 2, 200-epoch context',
+          'ddtf-gl-pdx2L-tv': 'dDTF-GL per-dataset set, round 2, 200-epoch context (train + val)',
+          'ddtf-gl-pdx3': 'dDTF-GL per-dataset set, round 3', 'ddtf-gl-pdx4': 'dDTF-GL per-dataset set, round 4',
+          'ddtf-gl-pdx4-tv': 'dDTF-GL per-dataset set, round 4 (train + val)', 'ddtf-gl-pd-tv': 'dDTF-GL per-dataset set (train + val)',
+          'ddtf-gl-pdx-tv': 'dDTF-GL per-dataset set, extended (train + val)', 'ddtf-gl-shared-tv': 'dDTF-GL shared set (train + val)',
           'ddtf-gl-nested-cheap': 'dDTF-GL+ per dataset, nested, cost-aware',
           'ddtf-gl-nested-cheap-tight': 'dDTF-GL+ per dataset, nested, cost-aware (tight)'}
 GROUP = {'labram': 'Foundation', 'cbramod': '', 'eegnet': 'Small, raw input', 'conformer': '', 'bd-atcnet': '', 'bd-deepsleepnet': 'Sleep',
@@ -760,20 +766,24 @@ class Tables:
             return 'running'
         R = json.load(open(f))
         out = []
-        for ds, rounds in (('SleepEDF', ('2', 'L')), ('BCIC-IV-2a', ('2', '3'))):
+        for ds, rounds in (('SleepEDF', ('2', 'L')), ('BCIC-IV-2a', ('2', '3', '4'))):
             D = R[ds]
             out += [f"**{SHORT[ds]}** ({D['metric'].replace('_', ' ')}; previous best {D['previous']['score']:.3f}, rank alone "
                     f"{D['previous']['rank'][0]} / {D['previous']['rank'][1]})", '',
-                    '| Round | Candidate | Score | Change (p) | Rank alone | vs. first other method (p) | Train + val (side) | Chosen (folds) |',
-                    '|---|---|---|---|---|---|---|---|']
+                    f"| Round | Candidate | Score | Change (p) | Rank alone | vs. {D['networks'][0]['label']} (p) | Train + val (side) | "
+                    'Chosen (folds) |', '|---|---|---|---|---|---|---|---|']
             first = D['networks'][0]
             for rnd in rounds:
                 R2 = D['rounds'][rnd]
                 tv = {c['name']: c['score'] for c in R2['candidates'] if c['trainval']}
-                kind = {'2': 'features', '3': 'from the networks', 'L': 'longer second stage'}[rnd]
+                kind = {'2': 'features', '3': 'from the networks', '4': 'time-locked waveform, augmentation', 'L': 'longer second stage'}[rnd]
                 for c in [c for c in R2['candidates'] if not c['trainval']]:
-                    chg = '–' if c['p_base'] is None else f"{c['change']:+.3f} ({fmt_p(c['p_base'])})"
-                    out.append(f"| {kind} | {c['label']} | {c['score']:.3f} | {chg} | {c['rank'][0]} / {c['rank'][1]} | "
+                    if rnd in ('3', '4') and c['name'] == 'base':    # the same setting as round 2's first row
+                        continue
+                    chg = '–' if c['p_base'] is None else f"{c['change']:+.3f} ({fmt_p(c['p_base'])})".replace('-', '−')
+                    lab = ('per-dataset set + ±2 epochs (previous best)' if (ds, c['name']) == ('SleepEDF', 'base') else
+                           'per-dataset set (previous best)' if c['name'] == 'base' else c['label'])
+                    out.append(f"| {kind} | {lab} | {c['score']:.3f} | {chg} | {c['rank'][0]} / {c['rank'][1]} | "
                                f"{fmt_p(c['p_top'][first['model']])} | {tv.get(c['name'], float('nan')):.3f} | "
                                f"{R2['chosen'].get(c['name'], 0)} of {R2['folds']} |")
             out.append('')

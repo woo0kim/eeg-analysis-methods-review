@@ -240,6 +240,29 @@ are in `logs/<target>/xgbtune/`, the per-fold records in `results/xgbtune/`. Res
 0.496 and 0.501 → 0.503, Sleep-EDF-78 κ 0.738 → 0.736; p ≥ 0.17); with hindsight the best candidate adds at most 0.004
 ([SUMMARY.md](../../../../SUMMARY.md#xgboost-tuning-bci-iv-2a-sleep-edf-78), `tools/folds/xgb_summary.py`).
 
+## Second and third improvement rounds (2026-12-08 to 12-10)
+
+[code/fs_improve2.py](code/fs_improve2.py) adds candidates, fixed before any run, on the two settings where the best variant stayed
+below the top three, chosen per fold by 3-fold inner CV over the non-test subjects (as fs_improve.py); every candidate's finals run
+trained on the training subjects (ranked, as every network) and on training + validation (`--trainval`, a side result).
+
+- Sleep-EDF-78 (round 2, model `ddtf-gl-pdx2`): the per-dataset set with ±2 epochs, + `slb` (sleep bands), + `slp` (scoring-rule
+  features), + both, + `stk10` (fs_gen.stack: a second XGBoost on out-of-fold first-stage probabilities of ±10 epochs inside the
+  20-epoch sequence; each run saves `stage1_proba.npz`), + all three. Every fold chose all three: κ 0.738 → 0.765, first, above
+  every network. [code/fs_stage2.py](code/fs_stage2.py) refits only the second stage over ±50 / ±100 epochs of the recording (model
+  `ddtf-gl-pdx2L`; ±100 = L-SeqSleepNet's 200 epochs, reported apart): every fold chose ±100, κ 0.778.
+- BCI-IV-2a: round 2 (`mib` narrow bands, `mip` motor-imagery physiology) and round 3 (`--round 3`, model `ddtf-gl-pdx3`: `tcsp`
+  time-resolved filter-bank CSP from the new `fbcovt` block; `crop5`, `fs_run.py --crops 5` on `fs_features.py --crops 5` sub-window
+  features). Every fold kept the per-dataset set (0.501). Round 4 (`--round 4`, model `ddtf-gl-pdx4`, 2026-12-11): `xdn` (fs_gen.py
+  xDAWN on the new `erp` block), `mirror` (`fs_run.py --mirror` on `fs_features.py --mirror` features: left-right mirrored trials,
+  hand labels swapped, training only) and `lda` (gl_plus `clf=lda`). Every fold chose `xdn` + `mirror`: 0.535 (p = 0.004), second;
+  `xdn` alone 0.528, third.
+
+The new blocks (`fs_features.py` KINDS3: `slb`, `slp`, `mib`, `mip`, `fbcovt`; sub-windows) were extracted on mcl-server2 and checked
+against the existing blocks byte for byte (a recomputed `ratio` block; `--crops 1` of the full window). Numbers:
+`tools/folds/improve_rounds.py`; SUMMARY.md "Second and third improvement rounds"; report
+[docs/reports/2026-12-10_ddtf-gl-sleep-bci](../../../../docs/reports/2026-12-10_ddtf-gl-sleep-bci).
+
 ## Caveats
 
 - The shared set's chain is fixed. The per-dataset search tunes it on top: there the chain adds at most +0.010, so the shared set's

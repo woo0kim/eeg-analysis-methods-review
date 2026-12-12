@@ -15,6 +15,9 @@ iteration is chosen, so the validation subjects are not needed for selection (th
 --gen stk<K> (2026-12-08, Sleep-EDF-78): a second stage over the 20-epoch sequence (fs_gen.stack): the chain's class probabilities
 of the K epochs before and after each epoch, inside its sequence, classified by a second XGBoost fitted on out-of-fold probabilities
 of the training subjects.
+--mirror (2026-12-10, round 4, BCI-IV-2a): adds the left-right mirrored training windows ($FS_WORK/features/<dataset>__mirror,
+fs_features.py --mirror) with the left- and right-hand labels swapped (same subject, so out-of-fold projections keep both copies of a
+subject together); validation and test windows are never mirrored.
 --crops N (2026-12-08, as ATCNet's sliding windows): the blocks of N overlapping sub-windows of each window ($FS_WORK/features/
 <dataset>__crop<N>, fs_features.py --crops): every sub-window of a training window is a training sample (same label and subject), and
 a window's prediction is the mean of its N sub-windows' probabilities.
@@ -75,6 +78,7 @@ def main():
     ap.add_argument('--train-sub', type=int, default=1)
     ap.add_argument('--gen', default='', help='fs_gen.py: ts, csp, ctx<K>, hmm (comma-separated)')
     ap.add_argument('--xgb', default='', help='JSON object of XGBoost settings (fs_xgb.py)')
+    ap.add_argument('--mirror', action='store_true', help='add the mirrored training windows, hand labels swapped (BCI-IV-2a)')
     ap.add_argument('--crops', type=int, default=0, help='N sub-windows per window (fs_features.py --crops)')
     ap.add_argument('--trainval', action='store_true', help='train on the training and validation subjects (fixed configuration)')
     ap.add_argument('--threads', type=int, default=int(os.environ.get('GL_THREADS', 3)))
@@ -112,6 +116,15 @@ def main():
         sp['train'] = np.sort(np.concatenate([sp['train'], sp['val']]))
     y = sp['y']
     groups = gl_plus.subjects(ds, meta)
+    if a.mirror:
+        assert ds == 'BCIC-IV-2a' and not a.crops, 'mirror: BCI-IV-2a (0 left hand <-> 1 right hand), without --crops'
+        Xm, _ = load_blocks(f'{ds}__mirror', feat)
+        n0 = len(y)
+        X = np.concatenate([np.asarray(X, np.float32), np.asarray(Xm, np.float32)])
+        y = np.concatenate([y, np.array([1, 0, 2, 3])[y]])
+        groups = np.concatenate([groups, groups])
+        sp = dict(sp, train=np.concatenate([sp['train'], sp['train'] + n0]), y=y)
+    sp['groups'] = groups
     if a.norm == 'subject':
         X = per_subject(X, groups)
     gens = [g for g in a.gen.split(',') if g]
@@ -128,7 +141,7 @@ def main():
         fy, fg, ftr, fev = np.repeat(y, N), np.repeat(groups, N), rows(sp['train']), [rows(sp['val']), rows(sp['test'])]
     else:
         fy, fg, ftr, fev = y, groups, sp['train'], [sp['val'], sp['test']]
-    cache = None if c['dft'] >= 1 or gens or a.crops else os.path.join(FS_WORK, 'cache', ds, '+'.join(feat) + ('__subj' if a.norm == 'subject' else ''))
+    cache = None if c['dft'] >= 1 or gens or a.crops or a.mirror else os.path.join(FS_WORK, 'cache', ds, '+'.join(feat) + ('__subj' if a.norm == 'subject' else ''))
     xgb = json.loads(a.xgb) if a.xgb else None
     (pv, pt), rec = gl_plus.fit_predict(X, fy, ftr, fev, a.seed, c, fg, threads=a.threads,
                                         cache=cache, log=log, xgb=xgb, es_eval=0 if xgb and xgb.get('early_stopping_rounds') else None)
@@ -144,7 +157,7 @@ def main():
         pt = fs_gen.hmm(pt, sp['test'], sp['train'], y, meta) if len(sp['test']) else pt
         log('hmm: probabilities smoothed over each 20-epoch sequence')
     res = dict(target=a.target, dataset=ds, protocol=proto, fold=a.fold, seed=a.seed, feat='+'.join(feat), feat_asked='+'.join(want), norm=a.norm,
-               chain=a.chain, gen=a.gen, gen_features=gen_info, trainval=a.trainval, crops=a.crops, host=socket.gethostname(), threads=a.threads, train_sub=a.train_sub,
+               chain=a.chain, gen=a.gen, gen_features=gen_info, trainval=a.trainval, crops=a.crops, mirror=a.mirror, host=socket.gethostname(), threads=a.threads, train_sub=a.train_sub,
                blocks={k: list(v) for k, v in ranges.items()}, val=scores(y[sp['val']], pv), test=scores(y[sp['test']], pt), **rec)
     res['seconds']['run'] = round(time.time() - t0, 1)
     json.dump(res, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)

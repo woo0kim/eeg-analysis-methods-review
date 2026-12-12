@@ -60,6 +60,12 @@ Added 2026-12-08 (asked for by the user for the two settings below the top three
   fbcovt band covariances over time (BCI-IV-2a): fbcov's nine bands, each band-passed trial cut into 1-s windows stepped by 0.5 s,
          the covariance of each window (upper triangle with the diagonal); read only by fs_gen.py tcsp, never a block by itself
                                                                                            -> 9 * W * C (C + 1) / 2
+  erp    (2026-12-10, round 4) the time-locked waveform: each channel band-passed 0.5-12 Hz (Butterworth order 4, zero phase) and
+         kept every 8th sample (25 Hz); read only by fs_gen.py xdn (xDAWN spatial filters fitted on a run's training subjects), never a
+         block by itself                                                                     -> C * T / 8
+--mirror (2026-12-10, round 4, BCI-IV-2a): every kind computed on the left-right mirrored window (each channel replaced by its
+homologous one, C3 <-> C4, FC1 <-> FC2, ...; midline channels unchanged), written to $FS_WORK/features/<dataset>__mirror; fs_run.py
+--mirror adds the mirrored training windows with left- and right-hand labels swapped.
 --crops N (2026-12-08, as ATCNet's sliding windows): every kind computed on N overlapping sub-windows of each window (--crop-sec long,
 evenly spaced from the start to the end), written to $FS_WORK/features/<dataset>__crop<N>/<kind>/X.npy with N rows per window
 (window-major); fs_run.py --crops N trains on every sub-window and averages the N predictions of each window.
@@ -86,7 +92,7 @@ import spectral  # noqa: E402
 FS_WORK = os.path.expanduser(os.environ.get('FS_WORK', '~/gl-feature-search'))
 KINDS = ('wav', 'wavt', 'wava', 'ratio', 'rtime', 'asym', 'stat', 'statt', 'coh', 'icoh')
 KINDS2 = ('ent', 'wpli', 'fbcov')                                                  # 2026-12-04, asked for by name only
-KINDS3 = ('slb', 'mib', 'slp', 'mip', 'fbcovt')                                    # 2026-12-08, asked for by name only
+KINDS3 = ('slb', 'mib', 'slp', 'mip', 'fbcovt', 'erp')                             # 2026-12-08 / 10, asked for by name only
 LAP = {'C3': ('FC3', 'C5', 'C1', 'CP3'), 'C1': ('FC1', 'C3', 'CZ', 'CP1'), 'CZ': ('FCZ', 'C1', 'C2', 'CPZ'), 'C2': ('FC2', 'CZ', 'C4', 'CP2'),
        'C4': ('FC4', 'C2', 'C6', 'CP4'), 'FCZ': ('FZ', 'FC1', 'FC2', 'CZ'), 'CPZ': ('CZ', 'CP1', 'CP2', 'PZ')}
 SLB = ((0.5, 2), (2, 4), (4, 6), (6, 8), (8, 10), (10, 12), (12, 14), (14, 16), (16, 20), (20, 30), (30, 45))
@@ -514,7 +520,32 @@ def compute(x, fs, kinds, L, pairs, names=None):
         out['mip'] = mi_phys(x, fs, names)
     if 'fbcovt' in kinds:
         out['fbcovt'] = fbcovt(x, fs).reshape(n, -1)
+    if 'erp' in kinds:
+        out['erp'] = erp(x, fs)
     return {k: np.nan_to_num(v, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32) for k, v in out.items()}
+
+
+def erp(x, fs):
+    """(n, C, T) -> the time-locked waveform, 0.5-12 Hz, every 8th sample: (n, C * ceil(T / 8))."""
+    from scipy.signal import butter, sosfiltfilt
+    sos = butter(4, [0.5, 12], btype='band', fs=fs, output='sos')
+    return sosfiltfilt(sos, x, axis=-1)[..., ::8].reshape(x.shape[0], -1)
+
+
+def mirror_perm(names):
+    """Channel order of the left-right mirrored montage: odd 10-20 numbers (left) <-> the next even one (right); midline kept."""
+    ix = {nm: i for i, nm in enumerate(names)}
+    perm = []
+    for nm in names:
+        m = re.match(r'^([A-Z]+)(\d+)$', nm)
+        if not m:
+            perm.append(ix[nm])
+            continue
+        k = int(m.group(2))
+        partner = f'{m.group(1)}{k + 1 if k % 2 else k - 1}'
+        assert partner in ix, (nm, partner)
+        perm.append(ix[partner])
+    return np.array(perm)
 
 
 def crops(x, N, L):
@@ -525,6 +556,8 @@ def crops(x, N, L):
 
 def work(idx):
     x = SRC.window(np.asarray(idx))
+    if CFG.get('perm') is not None:
+        x = x[:, CFG['perm']]
     if CFG['crops']:
         x = crops(x, CFG['crops'], CFG['crop_len'])
     return idx, compute(x, SRC.fs, CFG['kinds'], CFG['level'], CFG['pairs'], CFG['names'])
@@ -539,6 +572,7 @@ def main():
     ap.add_argument('--chunk', type=int, default=64)
     ap.add_argument('--crops', type=int, default=0, help='N overlapping sub-windows per window (written to <dataset>__crop<N>)')
     ap.add_argument('--crop-sec', type=float, default=3.0)
+    ap.add_argument('--mirror', action='store_true', help='the left-right mirrored windows (written to <dataset>__mirror)')
     a = ap.parse_args()
     t0 = time.time()
     SRC = datasets.get(a.dataset)
@@ -550,6 +584,9 @@ def main():
         T = int(round(a.crop_sec * SRC.fs))
         x0 = crops(x0, N, T)[:1]
     out_ds = f'{a.dataset}__crop{N}' if N else a.dataset
+    assert not (a.mirror and N), '--mirror and --crops are not combined'
+    if a.mirror:
+        out_ds = f'{a.dataset}__mirror'
     S = max(1, int(T // SRC.fs))
     names = channel_names(SRC)
     pairs = homologous_pairs(names)
@@ -566,7 +603,10 @@ def main():
             if k in kinds:
                 kinds.remove(k), skipped.update({k: 'one channel'})
     L = dwt_level(SRC.fs, T)
-    CFG = dict(kinds=kinds, level=L, pairs=pairs, names=[str(nm).upper() for nm in names], crops=N, crop_len=T)
+    CFG = dict(kinds=kinds, level=L, pairs=pairs, names=[str(nm).upper() for nm in names], crops=N, crop_len=T,
+               perm=mirror_perm([str(nm).upper() for nm in names]) if a.mirror else None)
+    if a.mirror:
+        x0 = x0[:, CFG['perm']]
     probe = compute(x0, SRC.fs, kinds, L, pairs, CFG['names'])
     dims = {k: v.shape[1] for k, v in probe.items()}
     rows = len(SRC) * max(N, 1)
@@ -596,6 +636,7 @@ def main():
                        seconds_per_window=S, dwt_level=L, pairs=[[names[i], names[j]] for i, j in pairs],
                        **(dict(fbands=FBANDS, n_channels=int(C)) if k in ('fbcov', 'fbcovt') else {}),
                        **(dict(n_steps=len(range(0, T - int(SRC.fs) + 1, int(SRC.fs // 2)))) if k == 'fbcovt' else {}),
+                       **(dict(n_channels=int(C), n_times=int(-(-T // 8))) if k == 'erp' else {}), mirrored=bool(a.mirror),
                        extract_seconds=round(time.time() - t1, 1), workers=a.workers),
                   open(os.path.join(d, 'info.json'), 'w'), indent=1)
     sf = os.path.join(FS_WORK, 'features', out_ds, 'extract_summary.json')

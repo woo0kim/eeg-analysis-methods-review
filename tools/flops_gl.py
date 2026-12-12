@@ -15,6 +15,8 @@ Per channel and window (C channels, T samples at fs, S = T // fs segments, L = D
   fbcov, ts, csp: 9 band-pass filters (order 4, zero phase, 80 T per channel), band covariances 2 C^2 T, tangent space 14 C^3 per band
   (eigendecompositions and products), CSP 2 C^2 per filter
   ctx (Sleep-EDF-78): no new feature work (the neighbouring epochs' features are computed for those epochs anyway); hmm: negligible
+  slb, slp, stk<K> (2026-12-10, the improved Sleep-EDF-78 setting ddtf-gl-pdx2 and its longer second stage ddtf-gl-pdx2L): see
+  fs_flops.py; the second stage adds n_estimators x classes trees of its depth
 
   python tools/flops_gl.py        # prints the table and writes tools/flops_gl.json
 Feeds SUMMARY.md (Section 3, "Model size and compute": the rows of the feature search's variants), next to tools/count_flops.py.
@@ -30,7 +32,8 @@ sys.path.insert(0, os.path.join(HERE, 'folds'))
 FS = os.path.join(HERE, '../methods/ddtf-gl/experiments/feature-search')
 sys.path.insert(0, os.path.join(FS, 'code'))
 from fs_flops import PIPE, classifier, features  # noqa: E402
-MODELS = ('ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx')
+MODELS = ('ddtf-gl-shared', 'ddtf-gl-pd', 'ddtf-gl-mi', 'ddtf-gl-pdx', 'ddtf-gl-pdx2', 'ddtf-gl-pdx2L', 'ddtf-gl-pdx4')
+STAGE1 = {'ddtf-gl-pdx2L': 'ddtf-gl-pdx2'}      # fs_stage2.py refits only the second stage (same settings): FLOPs of its first-stage run
 
 
 def main():
@@ -39,7 +42,10 @@ def main():
     rows = []
     for target, pipe in PIPE.items():
         for model in MODELS:
-            fs_ = sorted(glob.glob(os.path.join(FS, 'logs', target, 'cv', f'{target}__kfold__fold000__{model}__s0', 'metrics.json')))
+            src = STAGE1.get(model, model)
+            if model in STAGE1 and not glob.glob(os.path.join(FS, 'logs', target, 'cv', f'{target}__kfold__fold000__{model}__s0')):
+                continue
+            fs_ = sorted(glob.glob(os.path.join(FS, 'logs', target, 'cv', f'{target}__kfold__fold000__{src}__s0', 'metrics.json')))
             if not fs_:
                 continue
             m = json.load(open(fs_[0]))
