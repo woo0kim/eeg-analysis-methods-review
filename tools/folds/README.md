@@ -105,6 +105,8 @@ python tools/folds/improve_rounds.py tools/folds/results                       #
 python tools/folds/report/make_figs_1210.py . <figs>                           # Figure A; copy fig_sleep.png to docs/figures/subject-cv_sleep_improved.png
 python tools/folds/report/make_report_1210.py . <figs> docs/reports/2026-12-10_ddtf-gl-sleep-bci/2026-12-10_ddtf-gl-sleep-bci_weekly-report.docx
 python tools/folds/report/make_deck_1210.py . <figs> docs/reports/2026-12-10_ddtf-gl-sleep-bci/2026-12-10_ddtf-gl-sleep-bci_weekly-slides.pptx <out.pptx>
+# the final result table and figure (every method on every dataset, the improved dDTF-GL; SUMMARY.md "Final results"):
+python tools/folds/final_results.py                                             # results/final_results.json, docs/figures/final_results{,_wide}.png
 # the 12/11 ones (round 4 on BCI-IV-2a):
 python tools/flops_gl.py                                                       # tools/flops_gl.json (FLOPs of the new settings)
 python tools/folds/report/make_figs_1211.py . <figs>                           # Figure A; copy fig_bci.png to docs/figures/subject-cv_bci_improved.png

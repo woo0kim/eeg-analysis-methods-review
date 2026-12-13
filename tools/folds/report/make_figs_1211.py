@@ -1,9 +1,9 @@
 """Figure of the 2026-12-11 report and deck, from tools/folds/results/improve_rounds.json (tools/folds/improve_rounds.py):
 
   fig_bci.png / fig_bci_wide.png   BCI-IV-2a under subject K-fold. Left: balanced accuracy of every method, the networks in grey, the
-                                   previous dDTF-GL setting in blue, + xDAWN waveform in orange and, hatched, + xDAWN + mirrored training
-                                   trials (an augmentation the networks did not get; the chosen setting). Right: recall per class on the
-                                   test subjects (seed 0), previous vs chosen.
+                                   previous dDTF-GL setting in blue, + xDAWN waveform in orange (the main result: no augmentation, the
+                                   networks' training data) and, hatched, + xDAWN + mirrored training trials (an augmentation the networks
+                                   did not get; not ranked). Right: recall per class on the test subjects (seed 0), previous vs + xDAWN.
 
 usage: python make_figs_1211.py <repo> <out dir>
 """
@@ -25,9 +25,9 @@ plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 9, 'axes.edgecol
 cand = {c['name']: c for c in D['rounds']['4']['candidates'] if not c['trainval']}
 bars = [(n['label'], n['score'], GREY, None) for n in D['networks']]
 bars += [('dDTF-GL, previous (per-dataset set)', D['previous']['score'], BLUE, None),
-         ('dDTF-GL + xDAWN waveform', cand['xdn']['score'], ORANGE, None),
-         ('dDTF-GL + xDAWN + mirrored trials (chosen)', cand['xdn+mirror']['score'], ORANGE, '////')]
-NEWK = 'xdn+mirror'
+         ('dDTF-GL + xDAWN waveform (main)', cand['xdn']['score'], ORANGE, None),
+         ('… + mirror augmentation (not ranked)', cand['xdn+mirror']['score'], ORANGE, '////')]
+NEWK = 'xdn'
 bars.sort(key=lambda b: b[1])
 
 
@@ -51,7 +51,7 @@ def draw(name, figsize):
     stages = list(cand['base']['recall'])
     x = np.arange(len(stages))
     w = 0.38
-    for off, c, colr, lab in ((-w / 2, cand['base'], BLUE, 'previous'), (w / 2, cand[NEWK], ORANGE, 'chosen (xDAWN + mirror)')):
+    for off, c, colr, lab in ((-w / 2, cand['base'], BLUE, 'previous'), (w / 2, cand[NEWK], ORANGE, '+ xDAWN (main)')):
         v = [c['recall'][s] for s in stages]
         b.bar(x + off, v, w - 0.04, color=colr, label=lab, edgecolor=SURF, linewidth=1.5)
     for i, s in enumerate(stages):

@@ -39,6 +39,35 @@ each method's own paper protocol, marked as subject-dependent.
 
 ## 2. Results by dataset
 
+### Final results: every method on every dataset (subject K-fold)
+
+Added 2026-12-13 (`tools/folds/final_results.py`). One dDTF-GL row: for each dataset the best-scoring dDTF-GL setting trained under the
+networks' conditions (the fold's training subjects only, no augmentation, no context beyond the networks' 20-epoch sequence),
+including this week's improvements (Sleep-EDF-78: sleep features + second stage; BCI-IV-2a: + xDAWN waveform). Choosing the best of
+several settings per dataset uses the test results, so the row is what the dDTF-GL family reaches, not one procedure's number (the
+nested search, running, gives that). Side results (training + validation, mirror augmentation, the 200-epoch sleep context) are left
+out. The original dDTF-GL (the paper's chain) is a reference row, ranked alone with the other methods.
+
+<!-- folds:final -->
+| Method | BCI-IV-2a | PhysioNet-MI | Mumtaz2016 | MentalArithmetic | Sleep-EDF-78 | SEED | SEED-V | STEW 2-class | STEW 3-level | Mean rank | Firsts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **dDTF-GL (improved)** | 0.528 (3) | 0.601 (3) | **0.871 (1)** | 0.663 (2) ≈ | **0.765 (1)** | **0.551 (1)** | **0.289 (1)** | **0.874 (1)** | **0.614 (1)** | 1.6 | 6 |
+| LaBraM-Base | 0.495 (6) | 0.596 (4) | 0.823 (6) | **0.665 (1)** | 0.743 (4) | 0.537 (2) ≈ | 0.275 (3) | 0.818 (2) | 0.567 (2) | 3.3 | 1 |
+| CBraMod | 0.493 (7) | **0.612 (1)** | 0.844 (3) ≈ | 0.598 (8) | 0.731 (6) | 0.526 (3) | 0.259 (8) | 0.800 (3) | 0.566 (3) | 4.7 | 1 |
+| ATCNet (bd) | 0.535 (2) ≈ | 0.604 (2) | 0.832 (5) | 0.660 (3) ≈ | 0.741 (5) | 0.501 (8) | 0.263 (6) | 0.726 (6) | 0.529 (6) | 4.8 | 0 |
+| DGCNN | 0.413 (8) | 0.474 (8) | 0.855 (2) ≈ | 0.625 (4) | 0.683 (7) | 0.523 (4) | 0.264 (5) | 0.775 (4) | 0.552 (4) | 5.1 | 0 |
+| DeepSleepNet (bd) | 0.512 (5) | 0.590 (5) | 0.793 (7) | 0.604 (7) | 0.746 (3) | 0.519 (5) | 0.263 (7) | 0.717 (7) | 0.547 (5) | 5.7 | 0 |
+| EEGNet | 0.526 (4) ≈ | 0.585 (6) | 0.837 (4) ≈ | 0.615 (5) | 0.650 (9) | 0.513 (6) | 0.275 (2) ≈ | 0.665 (8) | 0.497 (8) | 5.8 | 0 |
+| EEG Conformer | **0.550 (1)** | 0.572 (7) | 0.748 (8) | 0.608 (6) | 0.668 (8) | 0.507 (7) | 0.269 (4) | 0.736 (5) | 0.512 (7) | 5.9 | 1 |
+| L-SeqSleepNet | n.a. | n.a. | n.a. | n.a. | 0.750 (2) | n.a. | n.a. | n.a. | n.a. | – | 0 |
+| *dDTF-GL (paper chain), reference, rank alone* | *0.343 (8)* | *0.331 (8)* | *0.871 (1)* | *0.617 (4)* | *0.541 (9)* | *0.519 (4)* | *0.278 (1)* | *0.740 (4)* | *0.519 (6)* | | |
+| *dDTF-GL setting used* | *per-dataset set + xDAWN waveform* | *per-dataset set, extended* | *dDTF-GL (paper chain)* | *shared set* | *sleep features + second stage (±10 epochs)* | *per-dataset set* | *per-dataset set* | *per-dataset set* | *per-dataset set* | | |
+
+Score: balanced accuracy (BCI-IV-2a, PhysioNet-MI, Mumtaz2016, MentalArithmetic, SEED, SEED-V), κ (Sleep-EDF-78), accuracy (STEW); (rank) among the methods on the same folds (n = 8; 9 on Sleep-EDF-78); **bold**: first; ≈: level with the first (Wilcoxon p ≥ 0.05 over the (seed, fold) runs; on BCI-IV-2a 9 runs are 3 independent folds, so "level" means too few runs to tell). Mean rank over the nine settings. SEED-V is near chance (0.2) for every model.
+<!-- /folds:final -->
+
+![Every method on every dataset under subject K-fold: rank and score, with the improved dDTF-GL](docs/figures/final_results.png)
+
 ### K-fold setting
 
 Every K-fold result in this section (and in Section 3's rank grid) comes from this setting. The protocol since 2026-11-29.
@@ -661,15 +690,18 @@ previous setting's confusion on the validation subjects (feet on BCI-IV-2a; N1 a
 (p = 0.002), rank 1 of 9, above every network (L-SeqSleepNet 0.750, p = 0.027; DeepSleepNet 0.746, p = 0.014; LaBraM-Base 0.743,
 p = 0.002). Each part helps on its own; without the second stage the features reach 0.756, nominally first but level with
 L-SeqSleepNet (p = 0.38). The largest gain is REM recall (0.74 → 0.82). With L-SeqSleepNet's own 200-epoch context every fold chose
-±100: κ 0.778 (p = 0.002 against L-SeqSleepNet). **BCI-IV-2a: rounds 2-3 no gain, round 4 from fifth to second.** Every fold of rounds 2 and 3
+±100: κ 0.778 (p = 0.002 against L-SeqSleepNet). **BCI-IV-2a: rounds 2-3 no gain, round 4 from fifth to third.** Every fold of rounds 2 and 3
 kept the per-dataset set (0.501, fifth); the physiology block and the sub-windows hurt, the narrow bands and time-resolved CSP are
-within noise, and only more training subjects helped. In round 4 every fold chose the xDAWN waveform with mirrored training trials:
-0.501 → 0.535 (p = 0.004), rank 2 of 8, level with ATCNet (0.535, p = 0.20), EEGNet (p = 0.91) and EEG Conformer (0.550, p = 0.097;
-the previous setting was below it, p = 0.008). Without the augmentation the networks did not get, the xDAWN waveform alone reaches
-0.528 (p = 0.025 against the previous setting), third, level with ATCNet and EEGNet but still below EEG Conformer (p = 0.039).
-The time-locked waveform is partly the response to the arrow cue and eye movements, for every model on this dataset. Compute: 25.8
-MFLOPs per trial at most (the RBF SVM projection counted with every one of the doubled training trials as a support vector;
-EEGNet 29.0, ATCNet 43.1, EEG Conformer 103). Numbers: `tools/folds/improve_rounds.py` (`results/improve_rounds.json`). Compute
+within noise, and only more training subjects helped. In round 4, among the candidates without augmentation (the main result: the
+networks' training data), every fold chose the xDAWN waveform: 0.501 → 0.528 (p = 0.025; higher in 7 of 9 runs, 2 of 3 folds),
+third, tied with ATCNet (0.535, p = 0.16) and EEGNet (0.526, p = 0.82), below EEG Conformer (0.550, p = 0.039; lower in 8 of 9 runs).
+With mirrored training trials, an augmentation the networks' shared trainer did not use, every fold chose xDAWN + mirror: 0.535
+(level with EEG Conformer, p = 0.097), reported apart and not ranked. On BCI-IV-2a the 9 runs are 3 independent folds (the 3 seeds
+of a fold share its test subjects), so every p-value there is optimistic and "level" means too few runs to tell; and the rounds were
+guided by earlier test results while the networks ran once, so the improved scores are somewhat optimistic against the networks'.
+The time-locked waveform is partly the response to the arrow cue and eye movements, for every model on this dataset. Compute: 14.3
+MFLOPs per trial at most without augmentation, 25.8 with it (the RBF SVM projection counted with every training trial as a support
+vector; EEGNet 29.0, ATCNet 43.1, EEG Conformer 103). Numbers: `tools/folds/improve_rounds.py` (`results/improve_rounds.json`). Compute
 (tools/flops_gl.py, the conventions of the compute table): the new sleep setting needs 8.6 MFLOPs per 30-s epoch (the previous best
 1.2): the scoring-rule features 5.8 (five zero-phase band-pass filters per channel, a Hilbert envelope), the sleep bands 1.3, the
 earlier blocks 1.4, both XGBoost stages 0.07 (the second stage's context reuses the neighbours' first-stage probabilities); the

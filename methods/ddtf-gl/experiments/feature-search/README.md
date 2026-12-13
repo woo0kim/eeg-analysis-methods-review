@@ -255,8 +255,9 @@ trained on the training subjects (ranked, as every network) and on training + va
   time-resolved filter-bank CSP from the new `fbcovt` block; `crop5`, `fs_run.py --crops 5` on `fs_features.py --crops 5` sub-window
   features). Every fold kept the per-dataset set (0.501). Round 4 (`--round 4`, model `ddtf-gl-pdx4`, 2026-12-11): `xdn` (fs_gen.py
   xDAWN on the new `erp` block), `mirror` (`fs_run.py --mirror` on `fs_features.py --mirror` features: left-right mirrored trials,
-  hand labels swapped, training only) and `lda` (gl_plus `clf=lda`). Every fold chose `xdn` + `mirror`: 0.535 (p = 0.004), second;
-  `xdn` alone 0.528, third.
+  hand labels swapped, training only) and `lda` (gl_plus `clf=lda`). Main result (no augmentation, the networks'
+  training data): every fold chose `xdn`, 0.528 (p = 0.025), third; with `mirror` allowed every fold chose `xdn` + `mirror`, 0.535,
+  reported apart (an augmentation the networks did not get).
 
 The new blocks (`fs_features.py` KINDS3: `slb`, `slp`, `mib`, `mip`, `fbcovt`; sub-windows) were extracted on mcl-server2 and checked
 against the existing blocks byte for byte (a recomputed `ratio` block; `--crops 1` of the full window). Numbers:

@@ -61,7 +61,8 @@ def candidate(ds, rnd, folds, seeds, name, tag):
             ys, ps = np.concatenate(sy), np.concatenate(sp)
     cm = confusion_matrix(ys, ps, labels=list(range(len(NAMES[ds]))))
     return dict(model=f'{rnd}:{name}{tag}', pooled={st.head(ds): [float(np.mean(per_seed))]}, seeds_complete=list(seeds),
-                recall={n: float(cm[i, i] / max(cm[i].sum(), 1)) for i, n in enumerate(NAMES[ds])}), per_run
+                recall={n: float(cm[i, i] / max(cm[i].sum(), 1)) for i, n in enumerate(NAMES[ds])},
+                runs={f'{s}_{k}': float(v[st.head(ds)]) for (s, k), v in per_run.items()}), per_run
 
 
 def main():
@@ -75,9 +76,12 @@ def main():
         h = st.head(ds)
         others = [r for r in st.ranked(ds, 'kfold', t.res) if not r['model'].startswith('ddtf')]
         prev = t.res[(ds, 'kfold', {'SleepEDF': 'ddtf-gl-pdx', 'BCIC-IV-2a': 'ddtf-gl-pd'}[ds])]
-        D = dict(metric=h, networks=[dict(model=o['model'], label=st.MLABEL[o['model']], score=o['pooled'][h][0]) for o in others], rounds={})
+        D = dict(metric=h, networks=[dict(model=o['model'], label=st.MLABEL[o['model']], score=o['pooled'][h][0],
+                                         runs={f'{s}_{k}': float(v[h]) for (s, k), v in per.get((ds, 'kfold', o['model']), {}).items()})
+                                    for o in others], rounds={})
         rows = sorted(others + [prev], key=lambda x: -x['pooled'][h][0])
         D['previous'] = dict(model=prev['model'], score=prev['pooled'][h][0], rank=[rows.index(prev) + 1, len(rows)],
+                             runs={f'{s}_{k}': float(v[h]) for (s, k), v in per.get((ds, 'kfold', prev['model']), {}).items()},
                              p_top={o['model']: st.p_value(ds, 'kfold', prev, o, per) for o in others})
         for rnd in rounds:
             if rnd == 'L':
@@ -104,7 +108,7 @@ def main():
                 crow.append(dict(name=c, label=LABEL[c], trainval=bool(tag), score=r['pooled'][h][0],
                                  change=r['pooled'][h][0] - base['pooled'][h][0],
                                  p_base=None if (c, tag) == (cands[0], '') else st.p_value(ds, 'kfold', base, r, per),
-                                 rank=[rows.index(r) + 1, len(rows)], recall=r['recall'],
+                                 rank=[rows.index(r) + 1, len(rows)], recall=r['recall'], runs=r['runs'],
                                  p_top={o['model']: st.p_value(ds, 'kfold', r, o, per) for o in others}))
             D['rounds'][rnd] = dict(folds=len(folds), seeds=seeds, chosen=dict(chosen), inner=inner, candidates=crow)
         cm = confusion_matrix(*[np.concatenate(v) for v in zip(*[
